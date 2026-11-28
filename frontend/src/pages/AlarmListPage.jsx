@@ -232,7 +232,8 @@ export function AlarmListPage() {
   const addToast = useCallback((toast) => {
     const id = ++toastIdRef.current;
     const newToast = { ...toast, id, show: true };
-    setToasts(prev => [...prev, newToast]);
+    // Replace the same notice even while its previous instance is fading out.
+    setToasts(prev => [...prev.filter(t => !toast.dedupeKey || t.dedupeKey !== toast.dedupeKey), newToast]);
     
     setTimeout(() => {
       removeToast(id);
@@ -700,7 +701,7 @@ export function AlarmListPage() {
               if (Date.now() < waitingToastUntilRef.current) return;
               waitingToastUntilRef.current = Date.now() + 2500;
               logClick('alarm_waiting_click');
-              addToast({ type: 'info', message: '등록된 알람은 수정할 수 없어요', duration: 2500 });
+              addToast({ type: 'info', message: '등록된 알람은 수정할 수 없어요', duration: 2500, dedupeKey: 'waiting-alarm' });
             }}
             listRowRef={(el) => { alarmRefsRef.current[index] = el; }}
           />
