@@ -69,6 +69,9 @@ export function AddAlarmPage() {
   const [errorToast, setErrorToast] = useState({ show: false, message: '' });
   const [isAdLoaded, setIsAdLoaded] = useState(false);
   const adCleanupRef = useRef(null);
+  const myIdInputRef = useRef(null);
+  const targetIdInputRef = useRef(null);
+  const didFocusInputRef = useRef(false);
 
   // 인증된 Instagram 계정 여부
   const verifiedUsername = user ? localStorage.getItem(IG_VERIFIED_KEY) || '' : '';
@@ -76,11 +79,16 @@ export function AddAlarmPage() {
 
   // 저장된 인스타그램 ID가 있으면 자동 입력 (localStorage에서)
   useEffect(() => {
+    const savedMyId = user ? localStorage.getItem('love_alarm_my_instagram_id') : null;
     if (isVerified) {
       setMyId(verifiedUsername);
-    } else {
-      const savedMyId = user ? localStorage.getItem('love_alarm_my_instagram_id') : null;
-      if (savedMyId) setMyId(current => current || savedMyId);
+    } else if (savedMyId) {
+      setMyId(current => current || savedMyId);
+    }
+    if (!didFocusInputRef.current) {
+      const input = isVerified || savedMyId?.trim() ? targetIdInputRef.current : myIdInputRef.current;
+      input?.focus({ preventScroll: true });
+      didFocusInputRef.current = !!input;
     }
   }, [isVerified, verifiedUsername, user]);
 
@@ -360,6 +368,7 @@ export function AddAlarmPage() {
           />
         ) : (
           <TextField.Clearable
+            ref={myIdInputRef}
             variant="box"
             paddingTop={8}
             paddingBottom={0}
@@ -379,6 +388,7 @@ export function AddAlarmPage() {
         <Spacing size={24} />
         <div className="form-field-heading"><label htmlFor="alarm-target-id">상대 인스타그램 ID</label></div>
         <TextField.Clearable
+          ref={targetIdInputRef}
           variant="box"
             paddingTop={8}
             paddingBottom={0}

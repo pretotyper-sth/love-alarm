@@ -62,7 +62,7 @@ function getParticle(text, withBatchim, withoutBatchim) {
 }
 
 // 알람 아이템 컴포넌트
-function AlarmItem({ alarm, onRemove, onMatchedClick, listRowRef }) {
+function AlarmItem({ alarm, onRemove, onMatchedClick, onWaitingClick, listRowRef }) {
   // 매칭 여부에 따른 색상 (백엔드: status = 'waiting' | 'matched')
   const isMatched = alarm.status === 'matched';
   const matchedColor = '#f04452'; // 빨간색
@@ -73,8 +73,7 @@ function AlarmItem({ alarm, onRemove, onMatchedClick, listRowRef }) {
   const matchedIconUrl = 'https://static.toss.im/icons/png/4x/icon-letter-heart.png';
   const normalIconUrl = 'https://static.toss.im/icons/png/4x/icon-clock-heart-blue.png';
 
-  // 매칭된 경우에만 클릭 핸들러 설정
-  const handleClick = isMatched ? () => onMatchedClick(alarm) : undefined;
+  const handleClick = () => isMatched ? onMatchedClick(alarm) : onWaitingClick();
 
   return (
     <ListRow
@@ -696,6 +695,10 @@ export function AlarmListPage() {
             alarm={alarm}
             onRemove={handleRemoveAlarm}
             onMatchedClick={handleMatchedClick}
+            onWaitingClick={() => {
+              logClick('alarm_waiting_click');
+              addToast({ type: 'info', message: '등록된 알람은 수정할 수 없어요', duration: 2500 });
+            }}
             listRowRef={(el) => { alarmRefsRef.current[index] = el; }}
           />
         ))}
