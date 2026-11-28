@@ -724,7 +724,7 @@ export function AlarmListPage() {
             key={toast.id} 
             className={`custom-toast ${toast.show ? 'show' : ''}`}
             style={{ 
-              transform: `translateX(-50%) translateY(${toast.show ? -index * 60 : 20}px)`,
+              transform: `translateX(-50%) translateY(${-index * 60}px)`,
               zIndex: 9999 - index,
               bottom: `calc(${ALARM_LIST_TOAST_BOTTOM_PX + (toast.bottomOffset ?? 0)}px + env(safe-area-inset-bottom, 0px))`,
             }}
