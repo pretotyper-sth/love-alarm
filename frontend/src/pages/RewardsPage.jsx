@@ -218,7 +218,7 @@ export function RewardsPage() {
             <div className="checkin-contents">
               <p className="checkin-title">인스타그램 첫 인증 보상</p>
               <p className="checkin-sub">메시지 열람권 1장</p>
-              <span className="checkin-badge">계정당 1회</span>
+              <span className="checkin-badge">{currentReward?.error ? '인증 상태를 불러오지 못했어요' : user && !currentReward ? '인증 확인 중' : `(${currentReward?.verified || currentReward?.claimed ? 1 : 0}/1) · 계정당 1회`}</span>
             </div>
           }
           right={
