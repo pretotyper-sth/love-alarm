@@ -22,13 +22,13 @@ import { recordDbActivity } from './services/dbActivity.js';
 import { createRequestMonitor } from './services/monitoring.js';
 import { createMonitoringRouter } from './routes/monitoring.js';
 import { createTrafficProtection } from './middleware/traffic.js';
+import { trustRenderProxy } from './middleware/renderProxy.js';
 
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-// Render terminates requests at its reverse proxy; never trust the client's leftmost XFF.
-if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+if (process.env.RENDER === 'true') app.set('trust proxy', trustRenderProxy);
 const httpServer = createServer(app);
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 8080;

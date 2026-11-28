@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import { createTrafficProtection, trafficIdentity } from './traffic.js';
 import { issueSession } from './session.js';
+import { trustRenderProxy } from './renderProxy.js';
 
 function request(token, ip = '203.0.113.1') {
   return { ip, headers: token ? { authorization: `Bearer ${token}` } : {}, query: { userId: 'untrusted' } };
@@ -40,4 +41,21 @@ test('normal bursts work, excess gets Retry-After, callbacks and unrelated accou
   assert.equal((await fetch(`${url}/api/events`, { method: 'POST', headers: { 'X-Forwarded-For': '198.51.100.250, 203.0.113.7' } })).status, 429);
   // Legacy clients without session headers keep their existing access and a generous shared-IP allowance.
   assert.equal((await fetch(`${url}/api/alarms?userId=legacy`)).status, 200);
+});
+
+test('Render Cloudflare and private hops do not merge visitors or trust a forged leftmost IP', () => {
+  const app = express();
+  app.set('trust proxy', trustRenderProxy);
+  function key(forwarded) {
+    const req = Object.create(app.request);
+    req.app = app;
+    req.socket = { remoteAddress: '10.0.0.1' };
+    req.headers = { 'x-forwarded-for': forwarded };
+    return trafficIdentity(req);
+  }
+  const first = key('198.51.100.1, 104.16.1.1');
+  assert.equal(first, 'ip:198.51.100.1');
+  assert.equal(key('203.0.113.1, 198.51.100.1, 104.16.2.2, 10.0.0.2'), first);
+  assert.equal(key('203.0.113.2, 198.51.100.1, 2606:4700::1'), first);
+  assert.notEqual(key('198.51.100.2, 104.16.1.1'), first);
 });
