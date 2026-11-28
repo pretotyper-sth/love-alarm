@@ -216,8 +216,8 @@ export function RewardsPage() {
           left={<ListRow.AssetIcon shape="squircle" size="medium" url="https://static.toss.im/3d-emojis/u1F381-apng.png" backgroundColor="#f2f4f6" />}
           contents={
             <div className="checkin-contents">
-              <p className="checkin-title">메시지 열람권 1장</p>
-              <p className="checkin-sub">인스타그램 첫 인증 완료 시</p>
+              <p className="checkin-title">인스타그램 첫 인증</p>
+              <p className="checkin-sub">메시지 열람권 1장</p>
               <span className="checkin-badge">계정당 1회</span>
             </div>
           }
