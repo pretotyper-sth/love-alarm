@@ -213,6 +213,7 @@ export function AlarmListPage() {
   const alarmRefsRef = useRef([]);
   const addButtonRef = useRef(null); // 추가하기 버튼 ref
   const toastIdRef = useRef(0);
+  const waitingToastUntilRef = useRef(0);
   const notificationSheetShownRef = useRef(false);
   const alarmListScreenLoggedRef = useRef(false);
 
@@ -696,6 +697,8 @@ export function AlarmListPage() {
             onRemove={handleRemoveAlarm}
             onMatchedClick={handleMatchedClick}
             onWaitingClick={() => {
+              if (Date.now() < waitingToastUntilRef.current) return;
+              waitingToastUntilRef.current = Date.now() + 2500;
               logClick('alarm_waiting_click');
               addToast({ type: 'info', message: '등록된 알람은 수정할 수 없어요', duration: 2500 });
             }}

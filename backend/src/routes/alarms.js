@@ -3,8 +3,10 @@ import { allowLegacySession } from '../middleware/session.js';
 import { messagePassSalesEnabled, lockWallet } from '../services/messagePasses.js';
 import { checkMatching } from '../services/matching.js';
 import { notifyConnectionSuccess, sendMessageReceivedNotification } from '../services/pushNotification.js';
+import { createAlarmCountCache } from '../services/alarmCountCache.js';
 
 const router = Router();
+const countCache = createAlarmCountCache();
 router.use((req, res, next) => {
   if (req.method === 'GET' && req.path === '/count') return next();
   return allowLegacySession(req, res, next);
@@ -107,6 +109,7 @@ router.post('/', async (req, res) => {
       return alarm;
     });
 
+    countCache.invalidate(targetInstagramId);
     const matchResult = await checkMatching(req.prisma, user, fromInstagramId, targetInstagramId);
 
     if (matchResult.matched && matchResult.targetUserId) {
@@ -210,6 +213,7 @@ router.delete('/:id', async (req, res) => {
       req.prisma.messageDelivery.updateMany({ where: { alarmId: id, deletedAt: null }, data: { deletedAt: new Date() } }),
     ]);
 
+    countCache.invalidate(alarmToDelete.targetInstagramId);
     res.json({ success: true });
   } catch (error) {
     console.error('Delete alarm error:', error);
@@ -225,16 +229,11 @@ router.get('/count', async (req, res) => {
   try {
     const { instagram_id } = req.query;
 
-    if (!instagram_id) {
+    if (typeof instagram_id !== 'string' || !instagram_id.trim() || instagram_id.length > 100) {
       return res.status(400).json({ error: 'instagram_id가 필요합니다.' });
     }
 
-    const count = await req.prisma.alarm.count({
-      where: {
-        targetInstagramId: instagram_id.trim().toLowerCase(),
-        deletedAt: null,
-      },
-    });
+    const count = await countCache.get(req.prisma, instagram_id.trim().toLowerCase());
 
     res.json({ count });
   } catch (error) {

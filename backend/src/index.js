@@ -21,11 +21,14 @@ import dbActivityRoutes from './routes/dbActivity.js';
 import { recordDbActivity } from './services/dbActivity.js';
 import { createRequestMonitor } from './services/monitoring.js';
 import { createMonitoringRouter } from './routes/monitoring.js';
+import { createTrafficProtection } from './middleware/traffic.js';
 
 dotenv.config();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+// Render terminates requests at its reverse proxy; never trust the client's leftmost XFF.
+if (process.env.RENDER === 'true') app.set('trust proxy', 1);
 const httpServer = createServer(app);
 const prisma = new PrismaClient();
 const PORT = process.env.PORT || 8080;
@@ -72,11 +75,13 @@ app.use(cors({
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Love-Alarm-Auth'],
+  exposedHeaders: ['Retry-After', 'RateLimit', 'RateLimit-Policy'],
 }));
 
 // Preflight 요청 명시적 처리
 app.options('*', cors());
 app.use(requestMonitor.middleware);
+app.use(createTrafficProtection());
 app.use(express.json());
 
 // Prisma와 io를 req에 추가
