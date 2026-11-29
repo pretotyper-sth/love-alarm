@@ -11,6 +11,7 @@ export const FUNNELS = [
   { key: 'instagram_reward', title: '인증 보상', steps: [['rewards_screen', '보상 방문'], ['rewards_claim_pass_start', '받기 실행'], ['rewards_claim_pass_success', '처리 완료']] },
   { key: 'alarm_reward', title: '알람 등록 보상', steps: [['rewards_screen', '보상 방문'], ['rewards_claim_alarm_pass_start', '받기 실행'], ['rewards_claim_alarm_pass_success', '처리 완료']] },
   { key: 'checkin_reward', title: '출석 보상', steps: [['rewards_screen', '보상 방문'], ['rewards_claim_checkin_pass_start', '받기 실행'], ['rewards_claim_checkin_pass_success', '지급 완료']] },
+  { key: 'app_review', title: '앱 리뷰 요청', steps: [['review_prompt_eligible', '요청 조건 충족'], ['review_request_start', 'SDK 호출'], ['review_request_return', '정상 반환 · 작성 여부 미제공']] },
 ];
 const types = new Set(['screen', 'click', 'impression']);
 const keys = new Set(['source', 'auth_state', 'tab', 'field', 'type', 'status', 'product', 'pass_balance', 'has_message', 'alarm_count', 'slot_used', 'slot_max', 'day_count', 'checkin_days', 'streak', 'badge_count', 'value']);

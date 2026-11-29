@@ -20,6 +20,7 @@ import {
 import { PaymentModal } from '../components/PaymentModal';
 import { LikeCountSheet } from '../components/LikeCountSheet';
 import { logScreen, logClick, logImpression } from '../utils/analytics';
+import { useAppReview } from '../utils/useAppReview';
 import './AlarmListPage.css';
 
 const LIKE_COUNT_TARGET_KEY = 'love_alarm_like_count_target';
@@ -216,6 +217,12 @@ export function AlarmListPage() {
   const waitingToastUntilRef = useRef(0);
   const notificationSheetShownRef = useRef(false);
   const alarmListScreenLoggedRef = useRef(false);
+  const [reviewAfterAdd] = useState(() => !!location.state?.showAddedToast);
+  useAppReview({
+    userId: user?.id,
+    eligible: reviewAfterAdd && !isLoading && alarms.length >= 2,
+    blocked: toasts.length > 0 || showNotificationSheet || showPaymentModal || showLikeCountSheet || showGuestIntro || isRestoring,
+  });
 
   // 토스트 제거 함수
   const removeToast = useCallback((id) => {

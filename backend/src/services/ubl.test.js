@@ -47,3 +47,12 @@ test('withdrawal and reward funnels separate abandoned, failed, and completed se
   assert.equal(result.failures.find(e => e.name === 'rewards_claim_fail').count, 1);
   assert.deepEqual(cleanParams({ source: 'withdrawal', label: 'private content' }), { source: 'withdrawal' });
 });
+
+test('review request funnel never implies a modal impression or completed review', () => {
+  const rows = ['review_prompt_eligible', 'review_request_start', 'review_request_return'].map((name, index) => event(name, 'returned', index));
+  rows.push(event('review_prompt_eligible', 'unsupported', 0), event('review_request_skip', 'unsupported', 1));
+  rows.push(event('review_prompt_eligible', 'failed', 0), event('review_request_start', 'failed', 1), event('review_request_fail', 'failed', 2));
+  const result = overview(rows, 7, now);
+  assert.deepEqual(result.funnels.find(f => f.key === 'app_review').steps.map(s => s.sessions), [3, 2, 1]);
+  assert.equal(result.failures.find(e => e.name === 'review_request_fail').count, 1);
+});
