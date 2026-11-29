@@ -23,16 +23,32 @@ jobs:
     # Enable only after the dedicated token and intended email delivery are configured.
     if: vars.MONITORING_ENABLED == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - name: Restore incident notification state
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/love-alarm-monitor-state.json
+          key: love-alarm-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: love-alarm-monitor-v1-
       - name: Check availability, DB, API latency, errors, and capacity
+        id: monitor
         env:
           MONITORING_TOKEN: ${{ secrets.MONITORING_TOKEN }}
           TEST_ALERT: ${{ inputs.test_alert }}
+          MONITOR_STATE_PATH: ${{ runner.temp }}/love-alarm-monitor-state.json
         run: |
           if [ "$TEST_ALERT" = "true" ]; then
             node scripts/monitor-service.mjs --test-alert
           else
             node scripts/monitor-service.mjs
           fi
+      - name: Save changed incident notification state
+        if: always() && steps.monitor.outputs.state_changed == 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/love-alarm-monitor-state.json
+          key: love-alarm-monitor-v1-${{ github.run_id }}-${{ github.run_attempt }}

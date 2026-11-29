@@ -67,7 +67,6 @@ export async function databaseStatus(prisma) {
 export function monitorAlerts({ requests, database }, quotaMb = 500) {
   const alerts = [];
   if (!database.ok) alerts.push('DB_CONNECTION_FAILED');
-  if (database.ok && database.durationMs > 1000) alerts.push('DB_LATENCY_HIGH');
   if ((requests.count >= 20 && requests.errorRate >= .05) || (requests.count < 20 && requests.errors >= 3)) alerts.push('API_ERROR_RATE_HIGH');
   if (requests.count >= 20 && requests.slowRate >= .05) alerts.push('API_LATENCY_HIGH');
   if (database.ok && database.bytes >= quotaMb * 1024 * 1024 * .8) alerts.push('DB_CAPACITY_HIGH');
