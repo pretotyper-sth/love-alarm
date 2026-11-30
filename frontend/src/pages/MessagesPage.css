@@ -926,6 +926,7 @@
 
 
 .msg-sheet-react-description { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #8b95a1; }
+.messages-initial-placeholder { min-height: 120px; }
 
 .msg-sheet-emoji-btn:disabled { cursor: default; }
 

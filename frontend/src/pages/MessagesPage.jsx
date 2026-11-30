@@ -314,17 +314,30 @@ function InstagramAuthCta({ onVerify }) {
 export function MessagesPage() {
   const { user, requireLogin } = useAuth();
   const navigate = useNavigate();
+  const ownerId = user?.id;
+  const [initialLists] = useState(() => api.getCachedMessages());
+  const loaded = useRef({ owner: ownerId, sent: initialLists.sent != null, received: initialLists.received != null });
+  const loadSequence = useRef(0);
+  const cancelLoads = useCallback(() => { loadSequence.current++; }, []);
   const [activeTab, setActiveTab] = useState('received');
-  const [sentMessages, setSentMessages] = useState([]);
-  const [receivedMessages, setReceivedMessages] = useState([]);
+  const [sentMessages, setSentMessages] = useState(() => initialLists.sent || []);
+  const [receivedMessages, setReceivedMessages] = useState(() => initialLists.received?.messages || []);
   const [readReceivedMessageIds, setReadReceivedMessageIds] = useState(() => loadReadReceivedMessageIds());
-  const [isLoading, setIsLoading] = useState(true);
+  const [pendingLists, setPendingLists] = useState(() => ({ sent: !loaded.current.sent, received: !loaded.current.received }));
+  const [showSkeleton, setShowSkeleton] = useState(false);
+  const isLoading = loaded.current.owner !== ownerId || pendingLists[activeTab];
+  useEffect(() => {
+    setShowSkeleton(false);
+    if (!isLoading) return;
+    const timer = setTimeout(() => setShowSkeleton(true), 250);
+    return () => clearTimeout(timer);
+  }, [isLoading, activeTab]);
   const [loadError, setLoadError] = useState('');
   const [selectedReceivedMsg, setSelectedReceivedMsg] = useState(null);
   const [selectedLockedMsg, setSelectedLockedMsg] = useState(null);
   const [selectedSentMsg, setSelectedSentMsg] = useState(null);
   const [showAuthSheet, setShowAuthSheet] = useState(false);
-  const [verifiedId, setVerifiedId] = useState(null);
+  const [verifiedId, setVerifiedId] = useState(() => initialLists.received?.instagramId || null);
   const [wallet, setWallet] = useState(() => api.getCachedMessagePassWallet());
   const account = useAccountData();
   const passBalance = accountBalance(account, user?.id, wallet?.balance);
@@ -338,6 +351,8 @@ export function MessagesPage() {
     return () => clearTimeout(timer);
   }, [reportToast]);
   const opening = useRef(false);
+  const freshReceived = useRef(false);
+  const [checkingMessageId, setCheckingMessageId] = useState(null);
   const reactionLock = useRef(new Set());
   const [pendingReactions, setPendingReactions] = useState([]);
   const reacting = pendingReactions.includes(selectedReceivedMsg?.id);
@@ -348,32 +363,55 @@ export function MessagesPage() {
   }, [user?.id]);
 
   const loadMessages = useCallback(async () => {
-    if (!user) { setIsLoading(false); return; }
-    setIsLoading(true); setLoadError('');
+    const sequence = ++loadSequence.current;
+    freshReceived.current = false;
+    const current = () => sequence === loadSequence.current && api.getCurrentUser()?.id === ownerId;
+    if (loaded.current.owner !== ownerId) {
+      loaded.current = { owner: ownerId, sent: false, received: false };
+      setSentMessages([]); setReceivedMessages([]); setVerifiedId(null);
+      setSelectedReceivedMsg(null); setSelectedLockedMsg(null); setSelectedSentMsg(null);
+    }
+    if (!ownerId) { setPendingLists({ sent: false, received: false }); return; }
+    const cached = api.getCachedMessages();
+    if (cached.sent != null) { setSentMessages(cached.sent); loaded.current.sent = true; }
+    if (cached.received != null) { setReceivedMessages(cached.received.messages); setVerifiedId(cached.received.instagramId); loaded.current.received = true; }
+    setPendingLists({ sent: !loaded.current.sent, received: !loaded.current.received }); setLoadError('');
     // Previous versions cached complete received bodies. Never use that cache for access decisions.
     localStorage.removeItem('love_alarm_messages_cache');
-    const [sent, received, passes] = await Promise.allSettled([
-      api.getSentMessages(), api.getReceivedMessageState(), api.getMessagePassWallet(),
+    const finish = kind => { if (current()) { loaded.current[kind] = true; setPendingLists(state => ({ ...state, [kind]: false })); } };
+    await Promise.allSettled([
+      api.getSentMessages().then(messages => { if (current()) setSentMessages(messages); }).catch(error => {
+        if (current() && error.code !== 'STALE_MESSAGE_READ') setLoadError(error.message);
+      }).finally(() => finish('sent')),
+      api.getReceivedMessageState().then(received => {
+        if (!current()) return;
+        freshReceived.current = true;
+        setVerifiedId(received.instagramId);
+        localStorage.setItem(IG_VERIFIED_KEY, received.instagramId);
+        setReceivedMessages(received.messages);
+        pruneReportedReceivedMessageIds(received.messages.map(m => m.id));
+        setReadReceivedMessageIds(pruneReadReceivedMessageIds(received.messages.map(m => m.id)));
+      }).catch(error => {
+        if (!current()) return;
+        if (error.code === 'INSTAGRAM_REQUIRED') {
+          setVerifiedId(null); setReceivedMessages([]); localStorage.removeItem(IG_VERIFIED_KEY);
+        } else if (error.code !== 'STALE_MESSAGE_READ') {
+          if ([401, 403, 404].includes(error.status)) { setVerifiedId(null); setReceivedMessages([]); }
+          setLoadError(error.message);
+        }
+      }).finally(() => finish('received')),
+      api.getMessagePassWallet().then(passes => { if (current()) setWallet(passes); }).catch(() => {
+        if (current()) setLoadError('열람권을 불러오지 못했어요. 다시 불러와 주세요.');
+      }),
     ]);
-    if (api.getCurrentUser()?.id !== user.id) return;
-    if (sent.status === 'fulfilled') setSentMessages(sent.value);
-    if (received.status === 'fulfilled') {
-      setVerifiedId(received.value.instagramId);
-      localStorage.setItem(IG_VERIFIED_KEY, received.value.instagramId);
-      setReceivedMessages(received.value.messages);
-      pruneReportedReceivedMessageIds(received.value.messages.map(m => m.id));
-      setReadReceivedMessageIds(pruneReadReceivedMessageIds(received.value.messages.map(m => m.id)));
-    } else if (received.reason.code === 'INSTAGRAM_REQUIRED') {
-      setVerifiedId(null); setReceivedMessages([]);
-      localStorage.removeItem(IG_VERIFIED_KEY);
-    } else setLoadError(received.reason.message);
-    if (passes.status === 'fulfilled') setWallet(passes.value);
-    else { setWallet(null); setLoadError('열람권을 불러오지 못했어요. 다시 불러와 주세요.'); }
-    if (sent.status === 'rejected') setLoadError(sent.reason.message);
-    setIsLoading(false);
-  }, [user]);
+  }, [ownerId]);
 
-  useEffect(() => { void loadMessages(); }, [loadMessages]);
+  useEffect(() => {
+    void loadMessages();
+    const refresh = () => { if (document.visibilityState === 'visible') void loadMessages(); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => { cancelLoads(); document.removeEventListener('visibilitychange', refresh); };
+  }, [loadMessages, cancelLoads]);
   useEffect(() => { logScreen('messages_screen', { tab: 'received' }); }, []);
   useEffect(() => {
     if (user && activeTab === 'received' && wallet) logImpression('message_wallet_view', { pass_balance: wallet.balance });
@@ -394,14 +432,24 @@ export function MessagesPage() {
   }
   async function handleOpenReceivedMessage(message) {
     logClick('message_open_click', { type: message.locked ? 'locked' : message.opened ? 'reopen' : 'free', status: isReceivedMessageUnread(message, readReceivedMessageIds) ? 'unread' : 'read' });
-    if (message.locked) { setSelectedLockedMsg(message); return; }
     if (opening.current) return;
     opening.current = true;
+    const owner = ownerId;
     try {
-      const result = await api.openReceivedMessage(message.id);
+      let latest = message;
+      if (message.locked && !freshReceived.current) {
+        setCheckingMessageId(message.id);
+        const received = await api.getReceivedMessageState();
+        if (api.getCurrentUser()?.id !== owner) return;
+        latest = received.messages.find(item => item.id === message.id);
+        if (!latest) throw new Error('메시지를 찾을 수 없어요.');
+      }
+      if (latest.locked) { setSelectedLockedMsg(latest); return; }
+      const result = await api.openReceivedMessage(latest.id);
+      if (api.getCurrentUser()?.id !== owner) return;
       handleWalletChange(result.balance); handleOpened(result.message);
     } catch (error) { showError(error.message); }
-    finally { opening.current = false; }
+    finally { opening.current = false; setCheckingMessageId(null); }
   }
   useEffect(() => {
     const count = receivedMessages.filter(m => isReceivedMessageUnread(m, readReceivedMessageIds)).length;
@@ -459,7 +507,7 @@ export function MessagesPage() {
     </div>}
     {loadError && <div className="messages-load-error" role="alert">{loadError}<button className="messages-empty-btn" onClick={loadMessages}>다시 불러오기</button></div>}
     {user && activeTab === 'sent' && <div className="messages-content">
-      {isLoading ? <Skeleton custom={['listWithIcon']} repeatLastItemCount={1} /> : sentMessages.length === 0 ? <div className="messages-empty">
+      {isLoading ? (showSkeleton ? <Skeleton custom={['listWithIcon']} repeatLastItemCount={1} /> : <div className="messages-initial-placeholder" aria-busy="true" />) : sentMessages.length === 0 ? <div className="messages-empty">
         <p className="messages-empty-title">아직 보낸 메시지가 없어요.</p><p className="messages-empty-desc">알람을 추가할 때 메시지도 함께 보낼 수 있어요.</p>
         <button className="messages-empty-btn" onClick={() => navigate('/add-alarm')}>알람 추가하러 가기</button>
       </div> : sentMessages.map(msg => <button key={msg.id} className="message-row message-row-tappable" onClick={() => setSelectedSentMsg(msg)}>
@@ -468,13 +516,13 @@ export function MessagesPage() {
       </button>)}
     </div>}
     {user && activeTab === 'received' && <div className="messages-content">
-      {isLoading ? <Skeleton custom={['listWithIcon']} repeatLastItemCount={1} /> : !isVerified ? <InstagramAuthCta onVerify={() => setShowAuthSheet(true)} /> : receivedMessages.length === 0 ? <div className="messages-empty">
+      {isLoading ? (showSkeleton ? <Skeleton custom={['listWithIcon']} repeatLastItemCount={1} /> : <div className="messages-initial-placeholder" aria-busy="true" />) : !isVerified ? <InstagramAuthCta onVerify={() => setShowAuthSheet(true)} /> : receivedMessages.length === 0 ? <div className="messages-empty">
         <p className="messages-empty-title">아직 받은 메시지가 없어요.</p><p className="messages-empty-desc">누군가 메시지를 보내면 여기서 확인할 수 있어요.</p>
-      </div> : receivedMessages.map(msg => <button key={msg.id} className={`message-row message-row-tappable${isReceivedMessageUnread(msg, readReceivedMessageIds) ? ' message-row-unread' : ''}`} onClick={() => handleOpenReceivedMessage(msg)}>
+      </div> : receivedMessages.map(msg => <button key={msg.id} className={`message-row message-row-tappable${isReceivedMessageUnread(msg, readReceivedMessageIds) ? ' message-row-unread' : ''}`} aria-busy={checkingMessageId === msg.id} onClick={() => handleOpenReceivedMessage(msg)}>
         <MessageIcon type="received" /><div className="message-row-body"><div className="message-row-top message-row-top--with-indicator"><span>알 수 없는 누군가</span>
         {isReceivedMessageUnread(msg, readReceivedMessageIds) && <span className="message-row-unread-indicator" aria-hidden="true" />}</div>
         <div className="message-row-preview">{msg.locked ? '열람권으로 메시지를 확인해 보세요' : truncateText(msg.message)}</div>
-        <div className="message-row-bottom">{msg.locked ? '잠긴 메시지 · ' : msg.opened === false ? '무료 메시지 · ' : ''}{formatDate(msg.createdAt)}</div></div>
+        <div className="message-row-bottom">{checkingMessageId === msg.id ? '확인 중 · ' : msg.locked ? '잠긴 메시지 · ' : msg.opened === false ? '무료 메시지 · ' : ''}{formatDate(msg.createdAt)}</div></div>
       </button>)}
     </div>}
     {selectedReceivedMsg && <MessageDetailSheet message={selectedReceivedMsg} onClose={() => setSelectedReceivedMsg(null)} onReact={handleReact} reacting={reacting} reactionError={reactionError} onReport={handleOpenReportSheet} />}
