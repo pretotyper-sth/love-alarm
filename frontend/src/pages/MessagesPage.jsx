@@ -1,3 +1,5 @@
+import { ToastIcon } from '../components/ToastIcon';
+import { compactToast } from '../utils/toastCopy';
 import { PageHeader } from '../components/PageHeader';
 import { SheetCloseButton } from '../components/SheetControls';
 import { useBackDismiss } from '../utils/backNavigation';
@@ -328,6 +330,11 @@ export function MessagesPage() {
   const [selectedReportReason, setSelectedReportReason] = useState('');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
   const [reportToast, setReportToast] = useState({ show: false, message: '', type: 'success' });
+  useEffect(() => {
+    if (!reportToast.show) return;
+    const timer = setTimeout(() => setReportToast(current => ({ ...current, show: false })), 4000);
+    return () => clearTimeout(timer);
+  }, [reportToast]);
   const opening = useRef(false);
   const reactionLock = useRef(false);
   const [reacting, setReacting] = useState(false);
@@ -365,7 +372,7 @@ export function MessagesPage() {
     if (user && activeTab === 'received' && wallet) logImpression('message_wallet_view', { pass_balance: wallet.balance });
   }, [user, activeTab, wallet]);
 
-  function showError(message) { setReportToast({ show: true, message, type: 'error' }); }
+  function showError(message) { setReportToast({ show: true, message: compactToast(message), type: 'error' }); }
   function handleTabChange(tab) {
     setActiveTab(tab); logClick('messages_tab_switch', { tab });
   }
@@ -420,7 +427,7 @@ export function MessagesPage() {
       markReceivedMessageAsReported(reportTargetMessage.id);
       setReceivedMessages(current => current.filter(m => m.id !== reportTargetMessage.id));
       setSelectedReceivedMsg(null); setSelectedLockedMsg(null); setReportTargetMessage(null);
-      setReportToast({ show: true, message: '신고하고 숨겼어요. 위반이 확인되면 사용한 열람권을 돌려드려요.', type: 'success' });
+      setReportToast({ show: true, message: compactToast('신고하고 숨겼어요. 위반이 확인되면 사용한 열람권을 돌려드려요.'), type: 'success' });
     } catch (error) { logClick('message_report_fail'); showError(error.message); }
     finally { setIsSubmittingReport(false); }
   }
@@ -463,7 +470,9 @@ export function MessagesPage() {
     {reportTargetMessage && <ReportMessageSheet message={reportTargetMessage} selectedReason={selectedReportReason} onSelectReason={setSelectedReportReason} onClose={handleCloseReportSheet} onSubmit={handleSubmitReport} isSubmitting={isSubmittingReport} />}
     {selectedSentMsg && <SentMessageDetailSheet message={selectedSentMsg} onClose={() => setSelectedSentMsg(null)} />}
     <InstagramAuthSheet open={showAuthSheet} onClose={() => setShowAuthSheet(false)} onSuccess={handleAuthSuccess} />
-    {reportToast.show && <div className="messages-load-error" role="status">{reportToast.message}<button onClick={() => setReportToast(current => ({ ...current, show: false }))}>닫기</button></div>}
+    {reportToast.message && <div className={`single-toast messages-feedback-toast ${reportToast.show ? 'show' : ''}`} role={reportToast.type === 'error' ? 'alert' : 'status'}>
+      <div className="custom-toast-content"><ToastIcon type={reportToast.type} /><span className="custom-toast-text">{reportToast.message}</span></div>
+    </div>}
   </div>;
 }
 export default MessagesPage;

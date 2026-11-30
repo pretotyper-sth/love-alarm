@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>토스트 문구 미리보기</title></head>
+<body><main style="padding:24px;max-width:480px;margin:auto">
+  <h1 style="font-size:22px">토스트 문구 미리보기</h1>
+  <p>실제 요청 없이 토스트 화면만 재현해요.</p>
+  <label for="toast-case">확인할 문구</label>
+  <select id="toast-case" style="width:100%;margin:12px 0;padding:12px;font:inherit"></select>
+  <p id="before" style="color:#6b7684"></p>
+  <button id="again" style="padding:12px;font:inherit">다시 보기</button>
+  <p style="font-size:14px;color:#6b7684">연결 오류·토스 인증 오류·서버 오류는 같은 로그인 실패 토스트가 떠요. 사용자가 로그인을 취소하면 뜨지 않아요.</p>
+</main><div id="toast" role="alert"></div>
+<script type="module">
+  import '/src/index.css';
+  import '/src/App.css';
+  import '/src/components/LoginPrompt.css';
+  import '/src/components/ToastIcon.css';
+  import '/src/pages/MessagesPage.css';
+  import { TOAST_ICONS } from '/src/components/toastIcons.js';
+  import { TOAST_REWRITES, compactToast } from '/src/utils/toastCopy.js';
+  const select = document.getElementById('toast-case');
+  const toast = document.getElementById('toast');
+  const cases = [...Object.entries(TOAST_REWRITES), ['하루 최대 10번까지 추가할 수 있어요.', compactToast('하루 최대 10번까지 추가할 수 있어요.')],
+    ...['알람을 추가했어요', '알람을 제거했어요', '상대 ID를 복사했어요', '인증을 완료했어요', '의견을 제출했어요'].map(text => [text, text])];
+  const successes = new Set(['결과를 불러왔어요 (12시간 노출 유지)', '신고하고 숨겼어요. 위반이 확인되면 사용한 열람권을 돌려드려요.', ...cases.slice(-5).map(([text]) => text)]);
+  const typeOf = before => before === '등록된 알람은 수정할 수 없어요' ? 'info' : successes.has(before) || /보상 · 메시지 열람권/.test(before) ? 'success' : 'error';
+  for (const [index, [before]] of cases.entries()) select.add(new Option(before, String(index)));
+  function show() {
+    const [before, after] = cases[Number(select.value)];
+    document.getElementById('before').textContent = `기존: ${before}`;
+    toast.replaceChildren();
+    const type = typeOf(before);
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    const icon = document.createElement('span');icon.className = `toast-icon toast-icon-${type}`;icon.textContent = TOAST_ICONS[type];icon.setAttribute('aria-hidden','true');
+    const text = document.createElement('span');text.className = 'custom-toast-text';text.textContent = after;
+    if (Number(select.value) === 0) {
+      toast.className = 'login-error-toast';toast.append(icon,text);
+    } else {
+      toast.className = `single-toast show${before.startsWith('신고하고') ? ' messages-feedback-toast' : ''}`;
+      const content = document.createElement('div');content.className = 'custom-toast-content';
+      content.append(icon,text);toast.append(content);
+    }
+  }
+  select.addEventListener('change',show);document.getElementById('again').addEventListener('click',show);show();
+</script></body></html>

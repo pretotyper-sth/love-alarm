@@ -1,3 +1,5 @@
+import { ToastIcon } from '../components/ToastIcon';
+import { compactToast } from '../utils/toastCopy';
 import { PageHeader } from '../components/PageHeader';
 import { SheetCloseButton, SheetLaterButton } from '../components/SheetControls';
 import { useBackDismiss } from '../utils/backNavigation';
@@ -238,7 +240,7 @@ export function AlarmListPage() {
   // 토스트 추가 함수
   const addToast = useCallback((toast) => {
     const id = ++toastIdRef.current;
-    const newToast = { ...toast, id, show: true };
+    const newToast = { ...toast, message: compactToast(toast.message), id, show: true };
     // Replace the same notice even while its previous instance is fading out.
     setToasts(prev => [...prev.filter(t => !toast.dedupeKey || t.dedupeKey !== toast.dedupeKey), newToast]);
     
@@ -737,12 +739,7 @@ export function AlarmListPage() {
             }}
           >
             <div className="custom-toast-content">
-              {toast.type === 'success' && (
-                <span className="custom-toast-icon">✓</span>
-              )}
-              {toast.type === 'error' && (
-                <span className="custom-toast-error-icon">!</span>
-              )}
+              <ToastIcon type={toast.type === 'remove' ? 'success' : toast.type} />
               <span className="custom-toast-text">{toast.message}</span>
               {toast.undoAction && (
                 <button 

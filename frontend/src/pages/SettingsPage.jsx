@@ -1,3 +1,5 @@
+import { ToastIcon } from '../components/ToastIcon';
+import { compactToast } from '../utils/toastCopy';
 import { WithdrawalSheet } from '../components/WithdrawalSheet';
 import { PageHeader } from '../components/PageHeader';
 import { SheetCloseButton } from '../components/SheetControls';
@@ -118,7 +120,7 @@ export function SettingsPage() {
   }, []);
 
   const showSuccessToastMessage = (message) => {
-    setSuccessToast({ show: true, message, isError: false });
+    setSuccessToast({ show: true, message: compactToast(message), isError: false });
     setTimeout(() => {
       setSuccessToast(prev => ({ ...prev, show: false }));
       setTimeout(() => setSuccessToast({ show: false, message: '', isError: false }), 300);
@@ -126,7 +128,7 @@ export function SettingsPage() {
   };
 
   const showErrorToastMessage = (message) => {
-    setSuccessToast({ show: true, message, isError: true });
+    setSuccessToast({ show: true, message: compactToast(message), isError: true });
     setTimeout(() => {
       setSuccessToast(prev => ({ ...prev, show: false }));
       setTimeout(() => setSuccessToast({ show: false, message: '', isError: false }), 300);
@@ -364,7 +366,7 @@ export function SettingsPage() {
         {successToast.message && (
           <div className={`custom-toast ${successToast.show ? 'show' : ''} ${successToast.isError ? 'error' : ''}`}>
             <div className="custom-toast-content">
-              <span className="custom-toast-icon">{successToast.isError ? '!' : '✓'}</span>
+              <ToastIcon type={successToast.isError ? 'error' : 'success'} />
               <span className="custom-toast-text">{successToast.message}</span>
             </div>
           </div>

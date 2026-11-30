@@ -6,9 +6,10 @@ export default function ublDev() {
   return { name:'ubl-local-preview', apply:'serve', configureServer(server) {
     server.middlewares.use(async (req,res,next)=>{
       const url = new URL(req.url,'http://localhost');
-      if(!['/admin.html','/__ubl/events','/__ubl/overview'].includes(url.pathname)) return next();
+      if(!['/admin.html','/__ubl/events','/__ubl/overview','/__preview/toasts'].includes(url.pathname)) return next();
       if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {res.statusCode=403;return res.end('Local preview only');}
       res.setHeader('Cache-Control','no-store');
+      if(url.pathname==='/__preview/toasts') {res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(new URL('./toastPreview.html',import.meta.url),'utf8'));}
       if(url.pathname==='/admin.html') {res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(fs.readFileSync(new URL('../backend/public/admin.html',import.meta.url),'utf8').replace('data-preview="false"','data-preview="true"'));}
       res.setHeader('Content-Type','application/json; charset=utf-8');
       if(url.pathname==='/__ubl/overview') {const days=Number(url.searchParams.get('days')||7);if(![1,7,14,30].includes(days)){res.statusCode=400;return res.end('{}');}return res.end(JSON.stringify(overview([...events.values()],days)));}

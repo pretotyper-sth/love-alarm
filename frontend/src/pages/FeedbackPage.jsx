@@ -1,3 +1,5 @@
+import { ToastIcon } from '../components/ToastIcon';
+import { compactToast } from '../utils/toastCopy';
 import { PageHeader } from '../components/PageHeader';
 import { useBackDismiss } from '../utils/backNavigation';
 import { SheetCloseButton } from '../components/SheetControls';
@@ -34,7 +36,7 @@ export function FeedbackPage() {
   const [errorToast, setErrorToast] = useState({ show: false, message: '' });
 
   const showErrorToast = (message) => {
-    setErrorToast({ show: true, message });
+    setErrorToast({ show: true, message: compactToast(message) });
     
     // 3초 후 fade out 시작
     setTimeout(() => {
@@ -122,7 +124,7 @@ export function FeedbackPage() {
       {errorToast.message && (
         <div className={`single-toast ${errorToast.show ? 'show' : ''}`}>
           <div className="custom-toast-content">
-            <span className="custom-toast-error-icon">!</span>
+            <ToastIcon type="error" />
             <span className="custom-toast-text">{errorToast.message}</span>
           </div>
         </div>

@@ -928,3 +928,5 @@
 .msg-sheet-react-description { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: #8b95a1; }
 
 .msg-sheet-emoji-btn:disabled { cursor: default; }
+
+.messages-feedback-toast { bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }

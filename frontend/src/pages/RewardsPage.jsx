@@ -1,3 +1,5 @@
+import { ToastIcon } from '../components/ToastIcon';
+import { compactToast } from '../utils/toastCopy';
 import { PageHeader } from '../components/PageHeader';
 import { useState, useEffect } from 'react';
 import {
@@ -151,7 +153,7 @@ export function RewardsPage() {
   const canClaim30 = progress30 >= 30 && !claimed30;
 
   const showToast = (message, isError = false) => {
-    setToasts(items => [...items, { id: crypto.randomUUID(), message, isError }]);
+    setToasts(items => [...items, { id: crypto.randomUUID(), message: compactToast(message), isError }]);
   };
 
   const handleClaim30 = () => enqueueClaim('adfree', async () => {
@@ -325,7 +327,7 @@ export function RewardsPage() {
       {/* 토스트 */}
       <div key={toast?.id} role="status" aria-live="polite" className={`single-toast ${toast ? 'show' : ''}`}>
         <div className="custom-toast-content">
-          <span className="custom-toast-icon">{toast?.isError ? '!' : '✓'}</span>
+          <ToastIcon type={toast?.isError ? 'error' : 'success'} />
           <span className="custom-toast-text">{toast?.message}</span>
         </div>
       </div>

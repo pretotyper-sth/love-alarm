@@ -1,3 +1,5 @@
+import { ToastIcon } from '../components/ToastIcon';
+import { compactToast } from '../utils/toastCopy';
 import { PageHeader } from '../components/PageHeader';
 import { useState, useEffect, useRef } from 'react';
 import {
@@ -134,7 +136,7 @@ export function AddAlarmPage() {
   }, []);
 
   const showErrorToast = (message) => {
-    setErrorToast({ show: true, message });
+    setErrorToast({ show: true, message: compactToast(message) });
     setTimeout(() => {
       setErrorToast((prev) => ({ ...prev, show: false }));
     }, 3000);
@@ -444,7 +446,7 @@ export function AddAlarmPage() {
       {/* 에러 Toast */}
       <div className={`single-toast ${errorToast.show ? 'show' : ''}`}>
         <div className="custom-toast-content">
-          <span className="custom-toast-error-icon">!</span>
+          <ToastIcon type="error" />
           <span className="custom-toast-text">{errorToast.message}</span>
         </div>
       </div>

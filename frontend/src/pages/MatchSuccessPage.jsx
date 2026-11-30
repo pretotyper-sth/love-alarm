@@ -1,3 +1,4 @@
+import { ToastIcon } from '../components/ToastIcon';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import {
@@ -192,7 +193,7 @@ export function MatchSuccessPage() {
         {/* 복사 토스트 */}
         <div className={`single-toast ${copyToast.show ? 'show' : ''}`}>
           <div className="custom-toast-content">
-            <span className="custom-toast-icon">✓</span>
+            <ToastIcon type="success" />
             <span className="custom-toast-text">{copyToast.message}</span>
           </div>
         </div>

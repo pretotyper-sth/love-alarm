@@ -1,8 +1,10 @@
+import { ToastIcon } from '../components/ToastIcon';
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { appLogin } from '@apps-in-toss/web-framework';
 import { api } from '../utils/api';
 import { restoreMessagePassOrders } from '../utils/messagePassPurchase';
 import { restoreAuthUser } from '../utils/auth.js';
+import { LOGIN_FAILURE_MESSAGE } from '../utils/toastCopy';
 import { createAddAlarmTutorial } from '../utils/addAlarmTutorial.js';
 import { logClick, logImpression } from '../utils/analytics';
 import { LoginPrompt } from '../components/LoginPrompt';
@@ -76,7 +78,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       logClick(/cancel|취소/i.test(String(error?.message || error?.code || '')) ? 'login_cancel' : 'login_fail');
       if (!/cancel|취소/i.test(String(error?.message || error?.code || ''))) {
-        setLoginError('로그인하지 못했어요. 다시 시도해 주세요.');
+        setLoginError(LOGIN_FAILURE_MESSAGE);
       }
       if (!api.isPreview) finishLogin(null);
     } finally {
@@ -112,7 +114,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{ user, setUser, updateInstagramId, logout, requireLogin, claimAddTutorial }}>
       {children}
-      {!api.isPreview && loginError && <div className="login-error-toast" role="alert">{loginError}</div>}
+      {!api.isPreview && loginError && <div className="login-error-toast" role="alert"><ToastIcon type="error" /><span>{loginError}</span></div>}
       {api.isPreview && loginTitle && <LoginPrompt title={loginTitle} busy={loginBusy} error={loginError}
         onConfirm={confirmLogin} onClose={() => { if (!loginBusy) { logClick('login_cancel'); finishLogin(null); } }} />}
     </AuthContext.Provider>

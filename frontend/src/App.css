@@ -104,35 +104,6 @@ body {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.custom-toast-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  background: #22c55e;
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: bold;
-}
-
-.custom-toast.error .custom-toast-icon {
-  background: #f04452;
-}
-
-.custom-toast-error-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  background: #fbbf24;
-  border-radius: 50%;
-  color: #1f2937;
-  font-size: 12px;
-  font-weight: bold;
-}
-
 .custom-toast-text {
   white-space: nowrap;
 }
