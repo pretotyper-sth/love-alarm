@@ -21,6 +21,8 @@ import {
 import { logScreen, logClick, logImpression } from '../utils/analytics';
 import { InstagramAuthSheet } from '../components/InstagramAuthSheet';
 import { MessagePassSheet } from '../components/MessagePassSheet';
+import { messagePassData } from '../utils/nativeMessagePassData';
+import { saveMessageReaction } from '../utils/messageReaction.js';
 import './MessagesPage.css';
 
 const IG_VERIFIED_KEY = 'love_alarm_instagram_verified_username';
@@ -212,7 +214,7 @@ function MessageDetailSheet({ message, onClose, onReact, onReport, reacting, rea
               );
             })}
           </div>
-          <p className="msg-sheet-react-description" role="status">{currentEmoji ? '반응을 보냈어요. 보낸 반응은 바꿀 수 없어요.' : <>이모지를 누르면 보낸 사람에게 반응이 전달돼요.<br />반응은 한 번만 보낼 수 있고, 보낸 뒤에는 바꿀 수 없어요.</>}</p>
+          <p className="msg-sheet-react-description" role="status">{reacting ? '반응을 보내고 있어요.' : currentEmoji ? '반응을 보냈어요. 보낸 반응은 바꿀 수 없어요.' : <>이모지를 누르면 보낸 사람에게 반응이 전달돼요.<br />반응은 한 번만 보낼 수 있고, 보낸 뒤에는 바꿀 수 없어요.</>}</p>
           {reactionError && <p className="pass-error" role="alert">{reactionError}</p>}
         </div>
 
@@ -323,7 +325,7 @@ export function MessagesPage() {
   const [selectedSentMsg, setSelectedSentMsg] = useState(null);
   const [showAuthSheet, setShowAuthSheet] = useState(false);
   const [verifiedId, setVerifiedId] = useState(null);
-  const [wallet, setWallet] = useState(null);
+  const [wallet, setWallet] = useState(() => api.getCachedMessagePassWallet());
   const account = useAccountData();
   const passBalance = accountBalance(account, user?.id, wallet?.balance);
   const [reportTargetMessage, setReportTargetMessage] = useState(null);
@@ -336,10 +338,14 @@ export function MessagesPage() {
     return () => clearTimeout(timer);
   }, [reportToast]);
   const opening = useRef(false);
-  const reactionLock = useRef(false);
-  const [reacting, setReacting] = useState(false);
+  const reactionLock = useRef(new Set());
+  const [pendingReactions, setPendingReactions] = useState([]);
+  const reacting = pendingReactions.includes(selectedReceivedMsg?.id);
   const [reactionError, setReactionError] = useState('');
   const isVerified = !!verifiedId;
+  useEffect(() => {
+    if (user?.id) void messagePassData.prepare().catch(() => {});
+  }, [user?.id]);
 
   const loadMessages = useCallback(async () => {
     if (!user) { setIsLoading(false); return; }
@@ -349,6 +355,7 @@ export function MessagesPage() {
     const [sent, received, passes] = await Promise.allSettled([
       api.getSentMessages(), api.getReceivedMessageState(), api.getMessagePassWallet(),
     ]);
+    if (api.getCurrentUser()?.id !== user.id) return;
     if (sent.status === 'fulfilled') setSentMessages(sent.value);
     if (received.status === 'fulfilled') {
       setVerifiedId(received.value.instagramId);
@@ -402,17 +409,22 @@ export function MessagesPage() {
   }, [receivedMessages, readReceivedMessageIds]);
 
   async function handleReact(messageId, emoji) {
-    if (reactionLock.current || selectedReceivedMsg?.reactions?.length) return;
-    reactionLock.current = true; setReacting(true); setReactionError('');
+    if (reactionLock.current.has(messageId) || selectedReceivedMsg?.reactions?.length) return;
+    reactionLock.current.add(messageId);
+    setPendingReactions(ids => [...ids, messageId]); setReactionError('');
     logClick('message_reaction_start');
+    const owner = user.id;
+    const update = nextEmoji => {
+      if (api.getCurrentUser()?.id !== owner) return;
+      const reactions = nextEmoji ? [{ emoji: nextEmoji }] : [];
+      setReceivedMessages(current => current.map(m => m.id === messageId ? { ...m, reactions } : m));
+      setSelectedReceivedMsg(current => current?.id === messageId ? { ...current, reactions } : current);
+    };
     try {
-      const result = await api.reactToMessage(messageId, emoji);
-      emoji = result.reaction.emoji;
+      await saveMessageReaction({ emoji, send: () => api.reactToMessage(messageId, emoji), update });
       logClick('message_reaction_success');
-      setReceivedMessages(current => current.map(m => m.id === messageId ? { ...m, reactions: [{ emoji }] } : m));
-      setSelectedReceivedMsg(current => current?.id === messageId ? { ...current, reactions: [{ emoji }] } : current);
-    } catch (error) { logClick('message_reaction_fail'); setReactionError(error.message); }
-    finally { reactionLock.current = false; setReacting(false); }
+    } catch (error) { logClick('message_reaction_fail'); if (api.getCurrentUser()?.id === owner) setReactionError(error.message); }
+    finally { reactionLock.current.delete(messageId); setPendingReactions(ids => ids.filter(id => id !== messageId)); }
   }
   function handleAuthSuccess() { setShowAuthSheet(false); void loadMessages(); }
   function handleOpenReportSheet(message) { setReportTargetMessage(message); setSelectedReportReason(''); }
@@ -466,7 +478,7 @@ export function MessagesPage() {
       </button>)}
     </div>}
     {selectedReceivedMsg && <MessageDetailSheet message={selectedReceivedMsg} onClose={() => setSelectedReceivedMsg(null)} onReact={handleReact} reacting={reacting} reactionError={reactionError} onReport={handleOpenReportSheet} />}
-    {selectedLockedMsg && !reportTargetMessage && <MessagePassSheet key={selectedLockedMsg.id} message={selectedLockedMsg} onOpened={handleOpened} onClose={() => setSelectedLockedMsg(null)} onReport={handleOpenReportSheet} onWalletChange={handleWalletChange} />}
+    <MessagePassSheet open={!!selectedLockedMsg && !reportTargetMessage} message={selectedLockedMsg} onOpened={handleOpened} onClose={() => setSelectedLockedMsg(null)} onReport={handleOpenReportSheet} onWalletChange={handleWalletChange} />
     {reportTargetMessage && <ReportMessageSheet message={reportTargetMessage} selectedReason={selectedReportReason} onSelectReason={setSelectedReportReason} onClose={handleCloseReportSheet} onSubmit={handleSubmitReport} isSubmitting={isSubmittingReport} />}
     {selectedSentMsg && <SentMessageDetailSheet message={selectedSentMsg} onClose={() => setSelectedSentMsg(null)} />}
     <InstagramAuthSheet open={showAuthSheet} onClose={() => setShowAuthSheet(false)} onSuccess={handleAuthSuccess} />

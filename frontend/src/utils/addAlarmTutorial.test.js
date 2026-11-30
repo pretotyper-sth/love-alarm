@@ -43,3 +43,27 @@ test('unavailable storage skips the tutorial without failing login', () => {
   tutorial.start({ user: { id: 'new' }, isNewUser: true });
   assert.equal(tutorial.claim('new'), false);
 });
+
+test('UBL distinguishes skipped, eligible and direct-entry decisions without identifiers or duplicate effects', () => {
+  const rows = [], saved = storage();
+  const tutorial = createAddAlarmTutorial(saved, (name, params) => rows.push({ name, params }));
+  tutorial.start({ user: { id: 'existing' }, isNewUser: false });
+  for (let i = 0; i < 3; i++) assert.equal(tutorial.claim('existing'), false);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0], { name: 'add_alarm_tutorial_decision', params: { source: 'home', status: 'not_new_signup' } });
+  tutorial.start({ user: { id: 'new' }, isNewUser: true });
+  assert.equal(tutorial.claim('new'), true);
+  tutorial.start({ user: { id: 'new' }, isNewUser: true });
+  assert.equal(tutorial.claim('new'), false);
+  tutorial.start({ user: { id: 'direct' }, isNewUser: true });
+  assert.equal(tutorial.claim('direct', 'add_form'), true);
+  assert.deepEqual(rows.map(row => row.params.status), ['not_new_signup', 'eligible', 'already_seen', 'direct_entry']);
+  assert.ok(rows.every(row => Object.keys(row.params).sort().join() === 'source,status'));
+});
+
+test('logging errors never block first signup or subsequent visits', () => {
+  const tutorial = createAddAlarmTutorial(storage(), () => { throw new Error('analytics down'); });
+  tutorial.start({ user: { id: 'new' }, isNewUser: true });
+  assert.equal(tutorial.claim('new'), true);
+  assert.equal(tutorial.claim('new'), false);
+});

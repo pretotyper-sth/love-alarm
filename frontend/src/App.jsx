@@ -177,7 +177,10 @@ function AppRoutes() {
   const { user, logout } = useAuth();
   useEffect(() => {
     if (!user?.id) return;
-    const checkin = () => { if (document.visibilityState === 'visible') void api.getRewardSummary().catch(() => {}); };
+    const checkin = (event) => {
+      if (document.visibilityState !== 'visible') return;
+      void api.getRewardSummary({ force: event?.type === 'visibilitychange' }).catch(() => {});
+    };
     checkin();
     document.addEventListener('visibilitychange', checkin);
     return () => document.removeEventListener('visibilitychange', checkin);

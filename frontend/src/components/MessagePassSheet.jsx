@@ -2,73 +2,68 @@ import { SheetCloseButton } from './SheetControls';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@toss/tds-mobile';
 import { api } from '../utils/api';
-import { purchaseMessagePass, restoreMessagePassOrders } from '../utils/messagePassPurchase';
+import { purchaseMessagePass } from '../utils/messagePassPurchase';
+import { messagePassData } from '../utils/nativeMessagePassData';
+import { useAccountData } from '../utils/useAccountData';
 import { logClick, logImpression } from '../utils/analytics';
 import './MessagePassSheet.css';
 import { useBackDismiss } from '../utils/backNavigation';
 
-export function MessagePassSheet({ message, onOpened, onClose, onReport, onWalletChange }) {
-  const [wallet, setWallet] = useState(null);
-  const [catalog, setCatalog] = useState([]);
+export function MessagePassSheet({ open, message, onOpened, onClose, onReport, onWalletChange }) {
+  useAccountData();
+  const [native, setNative] = useState(() => messagePassData.peek());
+  const liveWallet = api.getCachedMessagePassWallet();
+  const ownerId = api.getCurrentUser()?.id;
+  const purchaseWallet = useRef(null);
   const [selected, setSelected] = useState('single');
   const [busy, setBusy] = useState(false);
-  useBackDismiss(true, () => { if (!busy) onClose(); });
-  const [loading, setLoading] = useState(true);
+  useBackDismiss(open, () => { if (!busy) onClose(); });
   const [error, setError] = useState('');
   const purchase = useRef(null);
   const operation = useRef(false);
   const mounted = useRef(true);
-  const iap = useRef(null);
   const closeButton = useRef(null);
+  const wallet = busy ? purchaseWallet.current : liveWallet;
+  const readyNative = messagePassData.peek() || (native?.owner === ownerId ? native : null);
+  const catalog = readyNative?.products || [];
+  const loading = !wallet || (wallet.balance === 0 && !readyNative && !error);
 
   async function refreshWallet() {
-    const next = await api.getMessagePassWallet();
-    if (mounted.current) { setWallet(next); onWalletChange(next.balance); }
+    const next = await api.getMessagePassWallet({ force: true });
+    if (mounted.current) onWalletChange(next.balance);
     return next;
   }
 
   useEffect(() => {
+    if (!open) return;
     mounted.current = true;
+    let active = true;
+    setError('');
     const previousFocus = document.activeElement;
-    closeButton.current?.focus();
+    closeButton.current?.focus({ preventScroll: true });
     const onPageHide = () => purchase.current?.cancel();
     window.addEventListener('pagehide', onPageHide);
-    void (async () => {
-      try {
-        let next = await api.getMessagePassWallet();
-        if (!mounted.current) return;
-        setWallet(next);
-        onWalletChange(next.balance);
-        logImpression('message_pass_sheet_view', { pass_balance: next.balance });
-        const IAP = api.isPreview ? api.messagePassIAP : (await import('@apps-in-toss/web-framework')).IAP;
-        iap.current = IAP;
-        try {
-          await restoreMessagePassOrders({ IAP, skus: next.products.map(p => p.sku).filter(Boolean), grant: api.grantMessagePassOrder, syncRefund: api.syncMessagePassRefund });
-          next = await api.getMessagePassWallet();
-          if (!mounted.current) return;
-          setWallet(next); onWalletChange(next.balance);
-        } catch { /* App startup and the next sheet visit retry pending orders. */ }
-        if (!mounted.current || next.balance > 0) return;
-        if (typeof IAP?.getProductItemList === 'function') {
-          const native = await Promise.race([
-            IAP.getProductItemList(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('상품 조회 지연')), 8000)),
-          ]);
-          if (mounted.current) setCatalog(native?.products || []);
-        }
-      } catch {
-        if (mounted.current) setError('구매 정보를 불러오지 못했어요. 닫았다가 다시 열어 주세요.');
-      } finally { if (mounted.current) setLoading(false); }
-    })();
+    const cached = api.getCachedMessagePassWallet();
+    logImpression('message_pass_sheet_view', { pass_balance: cached?.balance });
+    void messagePassData.prepare().then(result => {
+      if (!active) return;
+      setNative({ owner: result.owner, IAP: result.IAP, products: result.products });
+      onWalletChange(result.wallet.balance);
+    }).catch(() => {
+      if (active && !messagePassData.peek() && !(api.getCachedMessagePassWallet()?.balance > 0)) setError('구매 정보를 불러오지 못했어요. 닫았다가 다시 열어 주세요.');
+    });
+    // Recovery runs in the background; it must not hold up an already funded wallet.
+    void messagePassData.restore().catch(() => {});
     return () => {
+      active = false;
       mounted.current = false;
       purchase.current?.cancel();
       window.removeEventListener('pagehide', onPageHide);
-      previousFocus?.focus?.();
+      previousFocus?.focus?.({ preventScroll: true });
     };
-    // A sheet is mounted for one message. Callback identity must not restart a purchase.
+    // Only opening or changing messages restarts this lifecycle, never callback identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [open, message?.id, ownerId]);
 
   async function openMessage() {
     logClick('message_pass_use_start');
@@ -82,10 +77,11 @@ export function MessagePassSheet({ message, onOpened, onClose, onReport, onWalle
   const product = wallet?.products.find(p => p.id === selected);
   const nativeProduct = catalog.find(p => p.sku === product?.sku);
   const hasPass = wallet?.balance > 0;
-  const canPurchase = wallet?.enabled && nativeProduct && typeof iap.current?.createOneTimePurchaseOrder === 'function';
+  const canPurchase = wallet?.enabled && nativeProduct && typeof readyNative?.IAP?.createOneTimePurchaseOrder === 'function';
 
   async function handleOpen() {
     if (operation.current) return;
+    purchaseWallet.current = liveWallet;
     operation.current = true;
     setBusy(true); setError('');
     let paid = false;
@@ -93,7 +89,7 @@ export function MessagePassSheet({ message, onOpened, onClose, onReport, onWalle
       if (!hasPass) {
         if (!canPurchase) throw new Error('열람권 판매를 준비하고 있어요.');
         logClick('message_pass_purchase_start', { product: selected });
-        purchase.current = purchaseMessagePass({ IAP: iap.current, sku: product.sku, grant: api.grantMessagePassOrder });
+        purchase.current = purchaseMessagePass({ IAP: readyNative.IAP, sku: product.sku, grant: api.grantMessagePassOrder });
         await purchase.current.promise;
         paid = true;
         if (!mounted.current) return;
@@ -112,8 +108,8 @@ export function MessagePassSheet({ message, onOpened, onClose, onReport, onWalle
   }
 
   return <>
-    <div className="msg-sheet-overlay" onClick={busy ? undefined : onClose} />
-    <section className="msg-sheet message-pass-sheet" role="dialog" aria-modal="true" aria-labelledby="message-pass-title" onKeyDown={event => {
+    <div className={`pass-sheet-overlay${open ? ' show' : ''}`} onClick={busy ? undefined : onClose} aria-hidden="true" />
+    <section className={`message-pass-sheet${open ? ' show' : ''}`} role="dialog" aria-modal="true" aria-hidden={!open} inert={!open ? '' : undefined} aria-labelledby="message-pass-title" onKeyDown={event => {
       if (event.key === 'Escape' && !busy) onClose();
       if (event.key === 'Tab') {
         const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled), input:not(:disabled), a[href]')];
@@ -149,7 +145,8 @@ export function MessagePassSheet({ message, onOpened, onClose, onReport, onWalle
             </label>;
           })}
         </div>}
-        {!hasPass && <p className="pass-notice">구매 후 이 메시지에 1장을 바로 사용해요.</p>}
+        {!wallet && <div className="pass-loading" role="status">구매 정보를 확인하고 있어요.</div>}
+        {wallet && !hasPass && <p className="pass-notice">구매 후 이 메시지에 1장을 바로 사용해요.</p>}
         {error && <p className="pass-error" role="alert">{error}</p>}
         {!loading && !error && !hasPass && !canPurchase && <p className="pass-notice" role="status">지금은 열람권을 구매할 수 없어요. 잠시 후 다시 확인해 주세요.</p>}
       </div>

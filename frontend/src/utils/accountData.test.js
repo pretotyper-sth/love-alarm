@@ -38,7 +38,7 @@ test('one prefetched snapshot serves rewards and withdrawal immediately, dedupli
   assert.equal(f.cache.getSnapshot().instagram.verified, true);
   assert.equal(f.cache.getSnapshot().balance, 3);
   await f.cache.api.getRewardSummary(); assert.equal(f.calls(), 1);
-  f.advance(10001); await f.cache.api.getRewardSummary(); assert.equal(f.calls(), 2);
+  f.advance(30001); await f.cache.api.getRewardSummary(); assert.equal(f.calls(), 2);
   const reopened = createAccountData(f.base, f.storage, () => 11001);
   assert.equal(reopened.getSnapshot().balance, 3);
 });
@@ -129,4 +129,44 @@ test('a KST date change refreshes attendance even inside the normal freshness wi
   time += 2000;
   await cache.api.getRewardSummary();
   assert.equal(f.calls(), 2);
+});
+
+test('wallet is available synchronously on sheet entry; repeated openings reuse one recent read and mutations invalidate freshness', async () => {
+  const f = setup();
+  assert.equal(f.cache.api.getCachedMessagePassWallet(), null);
+  await f.cache.api.getMessagePassWallet();
+  assert.equal(f.cache.api.getCachedMessagePassWallet().balance, 3);
+  await Promise.all(Array.from({ length: 5 }, () => f.cache.api.getMessagePassWallet()));
+  assert.equal(f.walletCalls(), 1);
+  await f.cache.api.openReceivedMessage('message');
+  assert.equal(f.cache.api.getCachedMessagePassWallet().balance, 2);
+  await f.cache.api.getMessagePassWallet();
+  assert.equal(f.walletCalls(), 2);
+  f.cache.api.logout(); f.switchUser('b');
+  assert.equal(f.cache.api.getCachedMessagePassWallet(), null);
+});
+
+test('confirmed verification and alarm creation keep reward rows populated while reconciliation is pending', async () => {
+  const f = setup();
+  f.state.instagram.verified = false;
+  f.base.verifyInstagramConfirm = async () => ({ ok: true });
+  f.base.createAlarm = async () => ({ alarm: { id: 'new' } });
+  const cache = createAccountData(f.base, f.storage);
+  await cache.api.getRewardSummary();
+  let finish;
+  f.base.getRewardSummary = () => new Promise(resolve => { finish = resolve; });
+  await cache.api.verifyInstagramConfirm();
+  assert.equal(cache.getSnapshot().instagram.verified, true);
+  assert.equal(cache.getSnapshot().alarms.count, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  f.state.instagram.verified = true;
+  finish(structuredClone(f.state));
+  await new Promise(resolve => setImmediate(resolve));
+  await cache.api.createAlarm();
+  assert.equal(cache.getSnapshot().alarms.count, 1);
+  await new Promise(resolve => setImmediate(resolve));
+  f.state.alarms.count = 2;
+  finish(structuredClone(f.state));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cache.getSnapshot().alarms.count, 2);
 });

@@ -2,7 +2,7 @@ import { ToastIcon } from '../components/ToastIcon';
 import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
 import { appLogin } from '@apps-in-toss/web-framework';
 import { api } from '../utils/api';
-import { restoreMessagePassOrders } from '../utils/messagePassPurchase';
+import { messagePassData } from '../utils/nativeMessagePassData';
 import { restoreAuthUser } from '../utils/auth.js';
 import { LOGIN_FAILURE_MESSAGE } from '../utils/toastCopy';
 import { createAddAlarmTutorial } from '../utils/addAlarmTutorial.js';
@@ -18,8 +18,9 @@ export function AuthProvider({ children }) {
   const [loginError, setLoginError] = useState('');
   const pendingLogin = useRef(null);
   const addAlarmTutorial = useRef(null);
-  if (!addAlarmTutorial.current) addAlarmTutorial.current = createAddAlarmTutorial(localStorage);
-  const claimAddTutorial = useCallback(userId => addAlarmTutorial.current.claim(userId), []);
+  if (!addAlarmTutorial.current) addAlarmTutorial.current = createAddAlarmTutorial(localStorage, logImpression);
+  const claimAddTutorial = useCallback((userId, source) => addAlarmTutorial.current.claim(userId, source), []);
+  const restoreAttempt = useRef(null);
 
   useEffect(() => {
     if (!loginError || api.isPreview) return;
@@ -29,7 +30,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-    void restoreAuthUser(api).then(restored => {
+    if (!restoreAttempt.current) restoreAttempt.current = restoreAuthUser(api, logImpression);
+    void restoreAttempt.current.then(restored => {
       if (!active) return;
       setUser(restored);
       if (restored) api.connectSocket();
@@ -38,17 +40,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!user?.id || !api.hasSession() || api.isPreview) return;
-    let active = true;
-    void (async () => {
-      try {
-        const wallet = await api.getMessagePassWallet();
-        const { IAP } = await import('@apps-in-toss/web-framework');
-        if (!active) return;
-        await restoreMessagePassOrders({ IAP, skus: wallet.products.map(p => p.sku).filter(Boolean), grant: api.grantMessagePassOrder, syncRefund: api.syncMessagePassRefund });
-      } catch { /* App startup and purchase-sheet entry retry pending orders. */ }
-    })();
-    return () => { active = false; };
+    if (!user?.id || !api.hasSession()) return;
+    void messagePassData.prepare().catch(() => {});
+    void messagePassData.restore().catch(() => {});
   }, [user?.id]);
 
   const finishLogin = useCallback((nextUser) => {
@@ -62,21 +56,23 @@ export function AuthProvider({ children }) {
     logClick('login_start');
     setLoginBusy(true);
     setLoginError('');
+    let stage = api.isPreview ? 'preview' : 'toss_sdk';
     try {
       let result;
       if (api.isPreview) {
         result = await api.login();
       } else {
         const { authorizationCode, referrer } = await appLogin();
+        stage = 'server';
         result = await api.tossLogin(authorizationCode, referrer);
       }
-      logClick('login_success');
+      logClick('login_success', { type: result.isNewUser === true ? 'new' : 'existing' });
       addAlarmTutorial.current.start(result);
       setUser(result.user);
       api.connectSocket();
       finishLogin(result.user);
     } catch (error) {
-      logClick(/cancel|취소/i.test(String(error?.message || error?.code || '')) ? 'login_cancel' : 'login_fail');
+      logClick(/cancel|취소/i.test(String(error?.message || error?.code || '')) ? 'login_cancel' : 'login_fail', { source: stage });
       if (!/cancel|취소/i.test(String(error?.message || error?.code || ''))) {
         setLoginError(LOGIN_FAILURE_MESSAGE);
       }

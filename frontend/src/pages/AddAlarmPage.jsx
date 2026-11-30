@@ -63,7 +63,7 @@ function isAdFree() {
 export function AddAlarmPage() {
   const navigate = useNavigate();
   const { user, requireLogin, claimAddTutorial } = useAuth();
-  useEffect(() => { claimAddTutorial(user?.id); }, [user?.id, claimAddTutorial]);
+  useEffect(() => { claimAddTutorial(user?.id, 'add_form'); }, [user?.id, claimAddTutorial]);
   const [myId, setMyId] = useState('');
   const [targetId, setTargetId] = useState('');
   const [message, setMessage] = useState('');

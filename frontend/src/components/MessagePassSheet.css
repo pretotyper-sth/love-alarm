@@ -1,4 +1,8 @@
-.msg-sheet.message-pass-sheet { display: flex; flex-direction: column; max-height: 90dvh; overflow: hidden; padding: 12px 0 0; box-sizing: border-box; }
+.pass-sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1000; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .3s ease-out, visibility .3s ease-out; }
+.pass-sheet-overlay.show { opacity: 1; visibility: visible; pointer-events: auto; }
+.message-pass-sheet { position: fixed; bottom: 0; left: 50%; width: 100%; max-width: 376px; background: #fff; border-radius: 24px 24px 0 0; z-index: 1001; transform: translateX(-50%) translateY(100%); visibility: hidden; pointer-events: none; transition: transform .3s ease-out, visibility 0s .3s; display: flex; flex-direction: column; max-height: 90dvh; overflow: hidden; padding: 12px 0 0; box-sizing: border-box; }
+.message-pass-sheet.show { transform: translateX(-50%) translateY(0); visibility: visible; pointer-events: auto; transition: transform .3s ease-out; }
+.pass-loading { min-height: 164px; display: grid; place-items: center; color: #8b95a1; font-size: 14px; }
 .message-pass-sheet .msg-sheet-handle { flex-shrink: 0; margin: 0 auto 12px; }
 .pass-header { padding: 0 24px; flex-shrink: 0; }
 .pass-description { margin: 4px 0 0; color: #6b7684; font-size: 14px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }

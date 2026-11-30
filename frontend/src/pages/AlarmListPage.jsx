@@ -9,7 +9,6 @@ import {
   Spacing,
   Button,
   Skeleton,
-  BottomSheet,
 } from '@toss/tds-mobile';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -159,11 +158,22 @@ export function AlarmListPage() {
   const location = useLocation();
   const { user, setUser, requireLogin, claimAddTutorial } = useAuth();
   const [showGuestIntro, setShowGuestIntro] = useState(false);
+  const guestSheetRef = useRef(null);
+  useEffect(() => {
+    if (!showGuestIntro) return;
+    const previous = document.activeElement;
+    guestSheetRef.current?.querySelector('button')?.focus({ preventScroll: true });
+    return () => { if (previous?.isConnected) previous.focus?.({ preventScroll: true }); };
+  }, [showGuestIntro]);
   const [guestLoginBusy, setGuestLoginBusy] = useState(false);
   const tutorialRef = useRef(null);
   const [tutorialUserId, setTutorialUserId] = useState(null);
+  const tutorialViewedUserId = useRef(null);
   const showAddTutorial = !!user && tutorialUserId === user.id;
-  const dismissAddTutorial = () => setTutorialUserId(null);
+  const dismissAddTutorial = useCallback((source = 'dismiss') => {
+    if (showAddTutorial) logClick('add_alarm_tutorial_end', { source });
+    setTutorialUserId(null);
+  }, [showAddTutorial]);
   useBackDismiss(showAddTutorial, dismissAddTutorial);
   useBackDismiss(showGuestIntro, () => { if (!guestLoginBusy) setShowGuestIntro(false); });
   useEffect(() => {
@@ -171,11 +181,15 @@ export function AlarmListPage() {
   }, [user?.id, claimAddTutorial]);
   useEffect(() => {
     if (!showAddTutorial) return;
+    if (tutorialViewedUserId.current !== user.id) {
+      tutorialViewedUserId.current = user.id;
+      logImpression('add_alarm_tutorial_view', { source: 'home', type: 'new' });
+    }
     const controls = () => [...tutorialRef.current.querySelectorAll('button, [role="button"]')];
     controls()[0]?.focus();
     const handleKey = (event) => {
       if (event.key === 'Escape') {
-        setTutorialUserId(null);
+        dismissAddTutorial('escape');
       }
       if (event.key !== 'Tab') return;
       const buttons = controls();
@@ -185,7 +199,7 @@ export function AlarmListPage() {
     };
     document.addEventListener('keydown', handleKey);
     return () => document.removeEventListener('keydown', handleKey);
-  }, [showAddTutorial, user?.id]);
+  }, [showAddTutorial, user?.id, dismissAddTutorial]);
   const hasEverRegistered = !!user && localStorage.getItem('love_alarm_first_registered') === 'true';
   // 캐시된 알람 목록으로 초기화 (깜빡임 방지)
   const [alarms, setAlarms] = useState(() => user ? getCachedAlarms() || [] : []);
@@ -500,7 +514,7 @@ export function AlarmListPage() {
 
   const handleAddAlarm = () => {
     if (!user) { logClick('alarm_add_button_click'); logImpression('guest_alarm_intro_view'); setShowGuestIntro(true); return; }
-    dismissAddTutorial();
+    dismissAddTutorial('add_alarm');
     logClick('alarm_add_button_click', { slot_used: alarms.length, slot_max: user?.maxSlots });
     // 최초 추가 시 비정상적 사용 방지 페이지 표시
     if (!hasConfirmedAbuseWarning()) {
@@ -652,7 +666,7 @@ export function AlarmListPage() {
 
       <div className="alarm-list-content">
         {/* 추가하기 ListRow */}
-        {showAddTutorial && <button className="add-tutorial-dimmer" aria-label="튜토리얼 닫기" onClick={dismissAddTutorial} />}
+        {showAddTutorial && <button className="add-tutorial-dimmer" aria-label="튜토리얼 닫기" onClick={() => dismissAddTutorial('dimmed_area')} />}
         <div ref={tutorialRef} className={showAddTutorial ? 'add-tutorial-target' : undefined}>
         <ListRow
           ref={addButtonRef}
@@ -841,7 +855,16 @@ export function AlarmListPage() {
           </div>
         </div>
       </div>
-      <BottomSheet className="guest-alarm-sheet" style={{ width: '100%' }} open={showGuestIntro} onClose={() => { if (!guestLoginBusy) setShowGuestIntro(false); }}>
+      <div className={`custom-bottom-sheet-overlay${showGuestIntro ? ' show' : ''}`} aria-hidden={!showGuestIntro} inert={!showGuestIntro ? '' : undefined} onClick={() => { if (!guestLoginBusy) setShowGuestIntro(false); }}>
+      <section ref={guestSheetRef} className={`custom-bottom-sheet guest-alarm-sheet${showGuestIntro ? ' show' : ''}`} role="dialog" aria-modal="true" aria-label="좋아하는 사람을 추가해요" onClick={event => event.stopPropagation()} onKeyDown={event => {
+        if (event.key === 'Escape' && !guestLoginBusy) setShowGuestIntro(false);
+        if (event.key !== 'Tab') return;
+        const controls = [...event.currentTarget.querySelectorAll('button:not(:disabled)')];
+        const first = controls[0], last = controls.at(-1);
+        if ((!event.shiftKey && document.activeElement === last) || (event.shiftKey && document.activeElement === first)) {
+          event.preventDefault(); (event.shiftKey ? last : first)?.focus({ preventScroll: true });
+        }
+      }}>
         <div className="guest-alarm-intro">
           <div className="sheet-title-row"><h2>좋아하는 사람을 추가해요</h2><SheetCloseButton onClose={() => setShowGuestIntro(false)} disabled={guestLoginBusy} source="guest_alarm_intro" label="알람 추가 안내 닫기" /></div>
           <p>서로의 인스타그램 ID를 등록하면 알람이 울려요.<br />추가해도 상대에게 연락이 가지 않아요.</p>
@@ -855,7 +878,8 @@ export function AlarmListPage() {
           <Button size="xlarge" display="block" onClick={handleGuestLogin} loading={guestLoginBusy} disabled={guestLoginBusy}>로그인하고 추가하기</Button>
           <SheetLaterButton source="guest_alarm_intro" onClose={() => setShowGuestIntro(false)} disabled={guestLoginBusy} />
         </div>
-      </BottomSheet>
+      </section>
+      </div>
     </div>
   );
 }

@@ -88,3 +88,6 @@
   cursor: pointer;
   text-align: left;
 }
+
+/* Keep rows in place while pending/ready/claimed labels change. */
+.rewards-page-container [class*="checkin-badge"] { display: inline-block; min-height: 18px; }

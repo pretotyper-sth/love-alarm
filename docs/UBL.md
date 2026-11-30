@@ -48,5 +48,20 @@
 - 두 번째 이상 알람을 성공적으로 등록하고 홈에 돌아왔을 때만 후보가 됩니다. 토스트·바텀시트·종료 모달이 없고 입력·탭 없이 2초가 지난 전경 화면에서 토스 `Review.request`를 호출합니다. 첫 접속, 로그인 직후, 입력·결제·보상 처리 중에는 요청하지 않습니다.
 - 같은 실행 중 계정당 1회, 같은 기기·계정에서는 호출 후 30일 동안 재요청하지 않습니다. 이 제한은 기기 저장소 기준이며 재설치·저장소 삭제·기기 변경 후에는 초기화될 수 있습니다. 저장소 접근 실패 시 요청하지 않습니다.
 - `review_prompt_eligible` → `review_request_start` → `review_request_return`을 ‘앱 리뷰 요청’ 퍼널에서 확인합니다. `source=second_alarm`이며 미지원·대기 기간은 `review_request_skip`의 `status=unsupported|cooldown`, 오류는 `review_request_fail`로 기록합니다. 사용자 ID·별점·리뷰 본문은 이벤트 파라미터에 넣지 않습니다.
+
+## 온보딩·로그인 복원 — 2026-11-30 추가
+
+- `add_alarm_tutorial_view`: 홈의 딤드 안내가 실제 렌더링됐을 때만 기록합니다. `source=home`, `type=new`이며 개발 모드의 중복 effect는 표시 횟수를 늘리지 않습니다.
+- `add_alarm_tutorial_end`: `source=add_alarm|dimmed_area|escape|dismiss`로 추가하기·배경·키보드·뒤로가기 종료를 구분합니다. 앱 강제 종료나 다른 경로로 화면이 사라진 경우의 종료를 보장하지 않습니다.
+- `add_alarm_tutorial_decision`: `source=home|add_form`, `status=eligible|direct_entry|not_new_signup|already_seen|storage_unavailable`. 이는 표시 여부를 결정한 기록이며 실제 노출 횟수는 `view`로 셉니다. `not_new_signup`은 이번 실행에서 신규 가입 자격이 없거나 이미 소비됐다는 뜻입니다.
+- `login_success`는 `type=new|existing`, `login_fail`·`login_cancel`은 `source=toss_sdk|server|preview`로 구분합니다. 오류 원문·인증 코드·토큰은 추가하지 않습니다.
+- 재접속은 `auth_restore_success`, `auth_restore_fail`(401/403/404), `auth_restore_deferred`(일시 오류로 기존 계정 유지), `auth_restore_skip`(비로그인/세션 없음)으로 구분합니다. 기존 로그인·온보딩 조건과 세션 만료 정책은 유지합니다.
+- 서버의 기존 수집 API와 허용 파라미터로 저장할 수 있어 DB·서버 변경은 필요 없습니다. 추가 이벤트는 이번 코드가 포함된 앱 출시 이후에만 운영에서 수집됩니다. 76번과 검토 중인 77번에는 소급 적용되지 않습니다.
+
+검증: 세션 전용 설정(`ALLOW_LEGACY_API=false`)으로 실제 로컬 HTTP 로그인·계정 조회와 서명 검증을 실행했습니다. 토스 API와 DB는 격리된 대역입니다. 기존 계정 로그인 후 3회 재접속(새 로컬 기록 포함), 신규 가입 후 중복 effect·재실행·재로그인에서 안내 반복 없음, 일시 오류의 로그인 유지, 기록 실패의 기능 영향 없음을 포함해 관련 테스트 37개가 통과했습니다.
+
+로컬 브라우저에서도 첫 가상 가입 → 홈 안내 → 추가 화면 → 홈 재진입 → 3회 새로고침 → 로그아웃·재로그인을 확인했습니다. 수집 결과는 안내 표시 1회·종료 1회, 로그인 성공 2회, 복원 성공 4회, 실패 0회입니다. 이는 실제 토스 기기의 운영 기존·신규 계정 검증을 대신하지 않습니다. 해당 검증은 새 코드가 포함된 테스트 빌드에서 기존 계정 재접속과 신규 계정 첫 가입을 각각 실행해야 합니다. 77번 검토 요청은 유지하고 출시하지 않았습니다.
+
+토스 기기 검증용 별도 업로드: `20261130-78`, deploymentId `01a22af1-0e49-7d33-b9fa-5ecf417035f9`. 77번 검토를 교체하지 않으며, 78번의 검토 요청·실제 출시는 진행하지 않습니다. 테스트 업로드만으로 운영 앱에는 추가 UBL이 반영되지 않습니다.
 - 토스는 리뷰 화면 노출 여부, 작성 완료·닫기, 별점을 앱에 알려주지 않습니다. 정상 반환도 미노출일 수 있으므로 마지막 단계는 리뷰 작성 완료나 노출 수가 아닙니다. 별점·리뷰를 조건으로 보상을 지급하지 않습니다.
 - 실제 토스 기본 화면은 토스 앱에서만 확인할 수 있습니다. [공식 리뷰 요청 안내](https://developers-apps-in-toss.toss.im/documentation/common/growth/review).

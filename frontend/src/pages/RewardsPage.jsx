@@ -224,7 +224,7 @@ export function RewardsPage() {
             </div>
           }
           right={
-            <Button size="small" disabled={!!currentReward?.claimed || pending('instagram') || (!!user && !currentReward)} loading={processing('instagram')} onClick={handleClaimPass}>
+            <Button size="small" style={{ minWidth: 76 }} disabled={!!currentReward?.claimed || pending('instagram') || (!!user && !currentReward)} loading={processing('instagram')} onClick={handleClaimPass}>
               {pending('instagram') && !processing('instagram') ? '대기 중' : user && !currentReward ? '확인 중' : currentReward?.error ? '다시 시도' : currentReward?.claimed ? '완료' : currentReward?.verified ? '받기' : '인증하고 받기'}
             </Button>
           }
@@ -239,7 +239,7 @@ export function RewardsPage() {
               <p className="checkin-sub">{mission.goal === 1 ? '첫 알람 등록 시 메시지 열람권 1장' : '3명 등록 시 메시지 열람권 1장'}</p>
               <span className="checkin-badge">{currentAlarmRewards?.error ? '등록 횟수를 불러오지 못했어요' : user && !currentAlarmRewards ? '등록 확인 중' : `(${status?.progress || 0}/${mission.goal}) · 계정당 1회`}</span>
             </div>}
-            right={<Button size="small" disabled={pending(`alarm:${mission.id}`) || (!status?.canClaim && !currentAlarmRewards?.error)} loading={processing(`alarm:${mission.id}`)} onClick={() => handleClaimAlarmReward(mission.id)}>{pending(`alarm:${mission.id}`) && !processing(`alarm:${mission.id}`) ? '대기 중' : currentAlarmRewards?.error ? '다시 시도' : status?.claimed ? '완료' : '받기'}</Button>}
+            right={<Button size="small" style={{ minWidth: 76 }} disabled={pending(`alarm:${mission.id}`) || (!status?.canClaim && !currentAlarmRewards?.error)} loading={processing(`alarm:${mission.id}`)} onClick={() => handleClaimAlarmReward(mission.id)}>{pending(`alarm:${mission.id}`) && !processing(`alarm:${mission.id}`) ? '대기 중' : currentAlarmRewards?.error ? '다시 시도' : status?.claimed ? '완료' : '받기'}</Button>}
             leftAlignment="top" rightAlignment="top" verticalPadding="large" horizontalPadding="medium"
           />;
         })}
@@ -252,7 +252,7 @@ export function RewardsPage() {
               <span className="checkin-badge">{currentCheckin?.error ? '출석을 불러오지 못했어요' : user && !currentCheckin ? '출석 확인 중' : `(${currentCheckin?.progress || 0}/3)`}</span>
             </div>
           }
-          right={<Button size="small" disabled={pending('checkin') || (!currentCheckin?.canClaim && !currentCheckin?.error)} loading={processing('checkin')} onClick={handleClaimCheckin}>{pending('checkin') && !processing('checkin') ? '대기 중' : currentCheckin?.error ? '다시 시도' : '받기'}</Button>}
+          right={<Button size="small" style={{ minWidth: 76 }} disabled={pending('checkin') || (!currentCheckin?.canClaim && !currentCheckin?.error)} loading={processing('checkin')} onClick={handleClaimCheckin}>{pending('checkin') && !processing('checkin') ? '대기 중' : currentCheckin?.error ? '다시 시도' : '받기'}</Button>}
           leftAlignment="top" rightAlignment="top" verticalPadding="large" horizontalPadding="medium"
         />
       {/* ── 10일 체크인 ── */}
@@ -278,7 +278,7 @@ export function RewardsPage() {
             </div>
           }
           right={
-            <Button size="small" disabled={!canClaim10 || pending('slot')} loading={processing('slot')} onClick={handleClaim10}>
+            <Button size="small" style={{ minWidth: 76 }} disabled={!canClaim10 || pending('slot')} loading={processing('slot')} onClick={handleClaim10}>
               {pending('slot') && !processing('slot') ? '대기 중' : '받기'}
             </Button>
           }
@@ -308,7 +308,7 @@ export function RewardsPage() {
             </div>
           }
           right={
-            <Button size="small" disabled={!canClaim30 || claimed30 || pending('adfree')} loading={processing('adfree')} onClick={handleClaim30}>
+            <Button size="small" style={{ minWidth: 76 }} disabled={!canClaim30 || claimed30 || pending('adfree')} loading={processing('adfree')} onClick={handleClaim30}>
               {pending('adfree') && !processing('adfree') ? '대기 중' : claimed30 ? '완료' : '받기'}
             </Button>
           }

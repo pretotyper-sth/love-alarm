@@ -40,3 +40,18 @@ test('temporary server or network failure keeps an existing session', async () =
     assert.equal(await restoreAuthUser(api), user);
   }
 });
+
+test('restoration telemetry separates success, rejection and temporary failures without exposing errors', async () => {
+  const rows = [], report = (name, params) => rows.push({ name, params });
+  await restoreAuthUser(savedApi(), report);
+  await restoreAuthUser(savedApi({ getUser: async () => { throw Object.assign(new Error('private response'), { status: 401 }); } }), report);
+  await restoreAuthUser(savedApi({ getUser: async () => { throw new Error('private network URL'); } }), report);
+  await restoreAuthUser(savedApi({ getCurrentUser: () => null }), report);
+  assert.deepEqual(rows, [
+    { name: 'auth_restore_success', params: { type: 'existing' } },
+    { name: 'auth_restore_fail', params: { status: '401', type: 'existing' } },
+    { name: 'auth_restore_deferred', params: { status: 'temporary_error', type: 'existing' } },
+    { name: 'auth_restore_skip', params: { status: 'guest' } },
+  ]);
+  assert.deepEqual(await restoreAuthUser(savedApi(), () => { throw new Error('analytics down'); }), { id: 'existing' });
+});
