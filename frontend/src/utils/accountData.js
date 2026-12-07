@@ -83,6 +83,9 @@ export function createAccountData(base, storage, now = Date.now) {
     return request;
   };
   const changes = {
+    getReferralSummary: result => ({ balance: result.balance }),
+    redeemReferral: result => ({ balance: result.balance }),
+    simulateReferral: result => ({ balance: result.balance }),
     claimInstagramReward: result => ({ instagram: { claimed: result.claimed, verified: result.verified }, balance: result.balance }),
     claimAlarmReward: result => ({ alarms: { count: result.count, rewards: result.rewards }, balance: result.balance }),
     claimCheckinPass: result => ({ checkin: result, balance: result.balance }),

@@ -16,6 +16,7 @@ export function PaymentModal({ onClose, onSuccess }) {
   // 컴포넌트 마운트 시 IAP 모듈 사전 로드
   useEffect(() => {
     const preloadIAP = async () => {
+      if (import.meta.env.VITE_WEB_DEMO === '1') return;
       try {
         const { IAP } = await import('@apps-in-toss/web-framework');
         iapModuleRef.current = IAP;
@@ -31,6 +32,7 @@ export function PaymentModal({ onClose, onSuccess }) {
     setError(null);
     
     try {
+      if (import.meta.env.VITE_WEB_DEMO === '1') { await onSuccess(); return; }
       // IAP 모듈 가져오기
       let IAP = iapModuleRef.current;
       if (!IAP) {
@@ -119,7 +121,7 @@ export function PaymentModal({ onClose, onSuccess }) {
             disabled={isProcessing}
             loading={isProcessing}
           >
-            알람 슬롯 추가하기 (990원)
+            {import.meta.env.VITE_WEB_DEMO === '1' ? '가상 결제로 슬롯 추가 (청구 없음)' : '알람 슬롯 추가하기 (990원)'}
           </Button>
           <Spacing size={8} />
           <Button

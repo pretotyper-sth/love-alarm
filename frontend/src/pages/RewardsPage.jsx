@@ -14,6 +14,7 @@ import { logScreen, logClick } from '../utils/analytics';
 import { InstagramAuthSheet } from '../components/InstagramAuthSheet';
 import { ALARM_REWARDS } from '../../../backend/src/config/alarmRewards.js';
 import './RewardsPage.css';
+import { InviteBanner } from '../referral/InvitePage';
 import { createRewardQueue } from '../utils/rewardQueue';
 import { useAccountData } from '../utils/useAccountData';
 
@@ -112,6 +113,7 @@ export function RewardsPage() {
   }, [user?.id]);
 
   const handleClaimAlarmReward = missionId => enqueueClaim(`alarm:${missionId}`, async () => {
+    if (!await requireLogin('보상을 받으려면 로그인이 필요해요')) return;
     if (currentAlarmRewards?.error) { await api.getRewardSummary({ force: true }); return; }
     logClick('rewards_claim_alarm_pass_start', { type: missionId });
     const result = await api.claimAlarmReward(missionId);
@@ -122,6 +124,7 @@ export function RewardsPage() {
   });
 
   const handleClaimCheckin = () => enqueueClaim('checkin', async () => {
+    if (!await requireLogin('보상을 받으려면 로그인이 필요해요')) return;
     if (currentCheckin?.error) { await api.getRewardSummary({ force: true }); return; }
     logClick('rewards_claim_checkin_pass_start');
     const result = await api.claimCheckinPass();
@@ -212,7 +215,7 @@ export function RewardsPage() {
       </div>
 
       <Spacing size={20} />
-
+      <InviteBanner />
       <List>
         <ListRow
           left={<ListRow.AssetIcon shape="squircle" size="medium" url="https://static.toss.im/3d-emojis/u1F381-apng.png" backgroundColor="#f2f4f6" />}

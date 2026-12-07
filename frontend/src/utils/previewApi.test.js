@@ -165,3 +165,29 @@ test('local withdrawal removes the preview account without network requests and 
   assert.equal((await api.login()).isNewUser, true);
   assert.deepEqual(await api.getAlarms(), []);
 });
+
+test('signed-out sessions reject every account action while count lookup and anonymous feedback stay public', async t => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('preview must stay local'));
+  const storage = memoryStorage(), api = createPreviewApi(storage);
+  await api.login();
+  await api.verifyInstagramStart('my_account');
+  await api.verifyInstagramConfirm('preview-verification', '123456');
+  await api.createAlarm('my_account', 'someone', 'hello');
+  api.logout();
+  const protectedActions = [
+    () => api.getUser(), () => api.getAlarms(), () => api.createAlarm('me', 'them'),
+    () => api.deleteAlarm('unknown'), () => api.getSentMessages(), () => api.getReceivedMessages(),
+    () => api.verifyInstagramStart('me'), () => api.verifyInstagramConfirm('preview-verification', '123456'),
+    () => api.updateInstagramId('me'), () => api.disconnectInstagramAuth(),
+    () => api.updateSettings({ pushEnabled: true }), () => api.purchaseSlot(), () => api.claimAdFree(),
+    () => api.getRewardSummary(), () => api.getAlarmRewards(), () => api.claimAlarmReward('first_alarm'),
+    () => api.checkinMessagePass(), () => api.claimCheckinPass(), () => api.claimInstagramReward(),
+    () => api.getMessagePassWallet(), () => api.grantMessagePassOrder('fake-order'),
+    () => api.openReceivedMessage('preview-message-1'), () => api.reactToMessage('preview-message-1', '❤️'),
+    () => api.reportMessage('preview-message-1', '스팸 또는 광고 같아요'), () => api.withdrawAccount(),
+  ];
+  for (const action of protectedActions) await assert.rejects(action(), { status: 401 });
+  assert.deepEqual(await api.getLikeCount('someone'), { count: 0 });
+  assert.deepEqual(await api.submitFeedback('버그', '로그인 없이 보내는 의견입니다.'), { success: true });
+  assert.equal(api.hasSession(), false);
+});

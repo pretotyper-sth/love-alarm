@@ -16,7 +16,7 @@ const requestReview = createReviewRequester({
 export function useAppReview({ userId, eligible, blocked }) {
   const overlayCount = useBackDismissCount();
   useEffect(() => {
-    if (!userId || !eligible || blocked || overlayCount) return;
+    if (import.meta.env.VITE_WEB_DEMO === '1' || !userId || !eligible || blocked || overlayCount) return;
     let active = true, timer;
     const isCurrent = () => active && document.visibilityState === 'visible'
       && api.getCurrentUser()?.id === userId && backDismissStack.size() === 0

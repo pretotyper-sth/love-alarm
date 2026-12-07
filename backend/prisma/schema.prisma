@@ -11,21 +11,24 @@ datasource db {
 
 // 사용자 테이블
 model User {
-  id                    String    @id @default(uuid())
-  tossUserId            String    @unique // 토스 계정 고유 ID
-  name                  String? // 토스 로그인에서 받은 사용자 이름 (필수 동의)
-  gender                String? // 성별 (선택 동의) - male/female
-  birthday              DateTime? // 생년월일 (선택 동의)
-  instagramId           String? // 인스타그램 ID (중복 허용 - 실제 인증은 OAuth로)
-  maxSlots              Int       @default(2) // 최대 알람 슬롯 수 (기본 2개, 결제로 증가)
-  adFree                Boolean   @default(false) // 광고 영구 제거 (30일 체크인 보상)
-  pushEnabled           Boolean   @default(false) // 연결 시 푸시 알림 허용 여부
-  tossAppEnabled        Boolean   @default(false) // 연결 시 토스 앱 알림 허용 여부
-  messagePushEnabled    Boolean   @default(false) // 메시지 수신 시 푸시 알림
-  messageTossAppEnabled Boolean   @default(false) // 메시지 수신 시 토스 앱 알림
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
-  messagePassBalance    Int       @default(0)
+  id                         String                 @id @default(uuid())
+  tossUserId                 String                 @unique // 토스 계정 고유 ID
+  name                       String? // 토스 로그인에서 받은 사용자 이름 (필수 동의)
+  gender                     String? // 성별 (선택 동의) - male/female
+  birthday                   DateTime? // 생년월일 (선택 동의)
+  instagramId                String? // 인스타그램 ID (중복 허용 - 실제 인증은 OAuth로)
+  maxSlots                   Int                    @default(2) // 최대 알람 슬롯 수 (기본 2개, 결제로 증가)
+  adFree                     Boolean                @default(false) // 광고 영구 제거 (30일 체크인 보상)
+  pushEnabled                Boolean                @default(false) // 연결 시 푸시 알림 허용 여부
+  tossAppEnabled             Boolean                @default(false) // 연결 시 토스 앱 알림 허용 여부
+  messagePushEnabled         Boolean                @default(false) // 메시지 수신 시 푸시 알림
+  messageTossAppEnabled      Boolean                @default(false) // 메시지 수신 시 토스 앱 알림
+  rewardNotificationsEnabled Boolean                @default(false)
+  referralParticipant        ReferralParticipant?
+  referralNotifications      ReferralNotification[]
+  createdAt                  DateTime               @default(now())
+  updatedAt                  DateTime               @updatedAt
+  messagePassBalance         Int                    @default(0)
 
   // Relations
   alarms               Alarm[]               @relation("UserAlarms") // 내가 등록한 알람들
@@ -211,4 +214,41 @@ model MessageReport {
   message    MessageDelivery @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
   @@unique([userId, messageId])
+}
+
+// Stable, pseudonymous receipt survives withdrawal to prevent repeat participation.
+model ReferralParticipant {
+  identity         String     @id
+  code             String     @unique
+  userId           String?    @unique
+  firstJoinedAt    DateTime
+  milestoneGranted Boolean    @default(false)
+  user             User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  sent             Referral[] @relation("ReferralInviter")
+  received         Referral?  @relation("ReferralInvitee")
+}
+
+model Referral {
+  id         String              @id @default(uuid())
+  inviterKey String
+  inviteeKey String              @unique
+  createdAt  DateTime            @default(now())
+  inviter    ReferralParticipant @relation("ReferralInviter", fields: [inviterKey], references: [identity])
+  invitee    ReferralParticipant @relation("ReferralInvitee", fields: [inviteeKey], references: [identity])
+
+  @@index([inviterKey, createdAt])
+}
+
+model ReferralNotification {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  userId        String
+  kind          String
+  status        String   @default("pending")
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
 }

@@ -1,10 +1,12 @@
 import { Asset } from '@toss/tds-mobile';
 import { useNavigate, useLocation } from 'react-router-dom';
 import './BottomNav.css';
+import { InviteIcon } from '../referral/InvitePage';
 
 const TABS = [
   { path: '/alarms', label: '홈', iconName: 'icon-home-mono' },
   { path: '/rewards', label: '보상', iconName: 'icon-gift-mono' },
+  { path: '/invite', label: '친구 초대', iconName: 'invite' },
   { path: '/more', label: '더보기', iconName: 'custom-grid' },
 ];
 
@@ -29,6 +31,7 @@ function MoreGridIcon({ color }) {
 function BottomNavIcon({ iconName, active }) {
   const color = active ? '#3182f6' : '#8b95a1';
 
+  if (iconName === 'invite') return <span className="bottom-nav-icon-wrap" style={{color:active?'#3182f6':'#6576dc'}}><InviteIcon size={20}/></span>;
   if (iconName === 'custom-grid') {
     return (
       <span className="bottom-nav-icon-wrap" aria-hidden="true">
@@ -62,7 +65,7 @@ export function BottomNav() {
         return (
           <button
             key={path}
-            className={`bottom-nav-tab${active ? ' active' : ''}`}
+            className={`bottom-nav-tab${active ? ' active' : ''}${path === '/invite' ? ' invite-tab' : ''}`}
             onClick={() => navigate(path)}
             aria-label={label}
           >

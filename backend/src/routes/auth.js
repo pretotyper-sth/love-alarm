@@ -2,11 +2,14 @@ import { Router } from 'express';
 import tossAuth from '../services/tossAuth.js';
 import { issueSession, requireSession } from '../middleware/session.js';
 
+import { ensureReferralParticipant } from '../services/referrals.js';
+
 const router = Router();
 
 // Account deletion never accepts the released app's sessionless compatibility mode.
 router.delete('/account', requireSession, async (req, res, next) => {
   try {
+    await ensureReferralParticipant(req.prisma, req.user);
     await tossAuth.disconnectTossUser(req.user.tossUserId);
     await req.prisma.$transaction(async tx => {
       const alarms = await tx.alarm.findMany({ where: { userId: req.user.id, deletedAt: null, status: 'matched' }, select: { fromInstagramId: true, targetInstagramId: true } });
@@ -148,6 +151,7 @@ router.post('/toss-login', async (req, res) => {
       }
     }
 
+    await ensureReferralParticipant(req.prisma, user);
     res.json({ user, isNewUser, session: issueSession(user.id) });
   } catch (error) {
     console.error('Toss login error:', error);
@@ -212,6 +216,7 @@ router.post('/login', async (req, res) => {
       }
     }
 
+    await ensureReferralParticipant(req.prisma, user);
     res.json({ user, isNewUser, session: issueSession(user.id) });
   } catch (error) {
     console.error('Login error:', error);
@@ -237,6 +242,7 @@ async function handleDisconnect(req, userKey, referrer) {
   });
 
   if (user) {
+    await ensureReferralParticipant(req.prisma, user);
     await req.prisma.$transaction([
       req.prisma.messageDelivery.updateMany({ where: { alarm: { userId: user.id }, deletedAt: null }, data: { deletedAt: new Date() } }),
       req.prisma.user.delete({ where: { tossUserId } }),

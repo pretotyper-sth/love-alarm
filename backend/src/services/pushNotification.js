@@ -6,14 +6,6 @@ import fetch from 'node-fetch';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// 환경 변수
-const {
-  TOSS_CLIENT_CERT_PATH,
-  TOSS_CLIENT_KEY_PATH,
-  TOSS_CLIENT_CERT_BASE64,  // Base64 인코딩된 인증서 (Render용)
-  TOSS_CLIENT_KEY_BASE64,   // Base64 인코딩된 키 (Render용)
-} = process.env;
-
 // 토스 API 설정
 const TOSS_API_BASE_URL = 'https://apps-in-toss-api.toss.im';
 const SEND_MESSAGE_ENDPOINT = '/api-partner/v1/apps-in-toss/messenger/send-message';
@@ -31,6 +23,7 @@ function getHttpsAgent() {
   if (httpsAgent) return httpsAgent;
 
   try {
+    const { TOSS_CLIENT_CERT_PATH, TOSS_CLIENT_KEY_PATH, TOSS_CLIENT_CERT_BASE64, TOSS_CLIENT_KEY_BASE64 } = process.env;
     let cert, key;
 
     // 1. Base64 환경 변수 우선 사용 (Render 배포용)
@@ -80,6 +73,7 @@ async function sendPushNotification(userKey, templateSetCode, context = {}) {
         context,
       }),
       agent,
+      signal: AbortSignal.timeout(10000),
     });
 
     const data = await response.json();
@@ -87,11 +81,11 @@ async function sendPushNotification(userKey, templateSetCode, context = {}) {
     if (data.resultType === 'SUCCESS') {
       return { success: true, data };
     } else {
-      console.error(`푸시 발송 실패: ${userKey}`, data.error || data);
+      console.error('푸시 발송 실패', data.error || data);
       return { success: false, error: data.error || data };
     }
   } catch (error) {
-    console.error(`푸시 발송 에러: ${userKey}`, error.message);
+    console.error('푸시 발송 에러', error.message);
     return { success: false, error: error.message };
   }
 }
@@ -153,3 +147,8 @@ export default {
   sendMessageReceivedNotification,
   TEMPLATE_CODES,
 };
+
+export async function sendReferralRewardNotification(user, kind) {
+  if (!user.rewardNotificationsEnabled) return { skipped: true };
+  return sendPushNotification(user.tossUserId, kind === 'slot' ? 'love-alarm-referral_slot' : 'love-alarm-referral_reward');
+}

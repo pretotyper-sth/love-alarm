@@ -8,6 +8,7 @@ import {
   Spacing,
 } from '@toss/tds-mobile';
 import { useAuth } from '../contexts/AuthContext';
+import { allowReferralNotifications } from '../referral/actions';
 import { api } from '../utils/api';
 import {
   loadUnreadMessageBadgeEnabled,
@@ -25,6 +26,7 @@ export function NotificationSettingsPage() {
   const [messagePushEnabled, setMessagePushEnabled] = useState(user?.messagePushEnabled ?? false);
   const [messageTossAppEnabled, setMessageTossAppEnabled] = useState(user?.messageTossAppEnabled ?? false);
   const [unreadMessageBadgeEnabled, setUnreadMessageBadgeEnabled] = useState(() => loadUnreadMessageBadgeEnabled());
+  const [rewardNotificationsEnabled, setRewardNotificationsEnabled] = useState(user?.rewardNotificationsEnabled ?? false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -32,6 +34,7 @@ export function NotificationSettingsPage() {
     const syncSettings = async () => {
       try {
         const userData = await api.getUser();
+        setRewardNotificationsEnabled(userData.rewardNotificationsEnabled ?? false);
         setPushEnabled(userData.pushEnabled ?? false);
         setTossAppEnabled(userData.tossAppEnabled ?? false);
         setMessagePushEnabled(userData.messagePushEnabled ?? false);
@@ -48,6 +51,7 @@ export function NotificationSettingsPage() {
   }, []);
 
   const SETTING_SETTERS = {
+    rewardNotificationsEnabled: setRewardNotificationsEnabled,
     pushEnabled: setPushEnabled,
     tossAppEnabled: setTossAppEnabled,
     messagePushEnabled: setMessagePushEnabled,
@@ -63,6 +67,7 @@ export function NotificationSettingsPage() {
     setter(value);
     setIsSaving(true);
     try {
+      if (field === 'rewardNotificationsEnabled' && value && !await allowReferralNotifications(api)) { setter(false); return; }
       const updatedUser = await api.updateSettings({ [field]: value });
       setUser(updatedUser);
     } catch (error) {
@@ -175,6 +180,8 @@ export function NotificationSettingsPage() {
           verticalPadding="large"
           horizontalPadding="medium"
         />
+
+        <ListRow contents={<div><Text color="#4e5968" typography="t5" fontWeight="semibold">초대 보상 알림</Text><Text color="#8b95a1" typography="t7" style={{ marginTop: 2 }}>열람권과 알람 슬롯이 지급되면 알려드려요</Text></div>} right={<Switch checked={rewardNotificationsEnabled} disabled={isSaving} onChange={() => handleSettingChange('rewardNotificationsEnabled', !rewardNotificationsEnabled)} />} verticalPadding="large" horizontalPadding="medium" />
 
         <ListRow
           contents={

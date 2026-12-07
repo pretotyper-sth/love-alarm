@@ -1,3 +1,4 @@
+import { createReferralPreview } from '../referral/preview.js';
 import { MESSAGE_PASS_PRODUCTS } from '../../../backend/src/config/messagePassProducts.js';
 import { ALARM_REWARDS } from '../../../backend/src/config/alarmRewards.js';
 
@@ -9,7 +10,13 @@ export function createPreviewApi(storage, now = () => new Date()) {
   const PASSES_KEY = 'love_alarm_preview_passes';
   const REACTIONS_KEY = 'love_alarm_preview_reactions';
   const REPORTS_KEY = 'love_alarm_preview_reports';
-  const passes = () => read(PASSES_KEY, { balance: 0, orders: {}, opened: [] });
+  const passes = () => {
+    const wallet = read(PASSES_KEY, { balance: 0, orders: {}, opened: [] });
+    const credited = new Set(wallet.referralCredits || []);
+    for (const grant of referrals.credits()) if (grant.kind === 'passes' && !credited.has(grant.id)) { wallet.balance += grant.quantity; credited.add(grant.id); }
+    wallet.referralCredits = [...credited]; write(PASSES_KEY, wallet);
+    return wallet;
+  };
   const sampleMessages = [
     { id: 'preview-message-1', message: '네가 웃을 때 나도 모르게 기분이 좋아져. 오늘도 좋은 하루 보내!', createdAt: '2026-11-28T03:00:00Z', reactions: [] },
     { id: 'preview-message-2', message: '다음에 만나면 같이 커피 마시고 싶어 ☕', createdAt: '2026-11-27T09:00:00Z', reactions: [] },
@@ -45,12 +52,22 @@ export function createPreviewApi(storage, now = () => new Date()) {
   };
   const login = async () => {
     const saved = read(USER_KEY, null);
-    const user = saved || { id: 'local-preview-user', tossUserId: 'local-preview', name: '미리보기 사용자', maxSlots: 2, instagramId: null, adFree: false };
+    const user = saved || { id: 'local-preview-user', tossUserId: 'local-preview', name: '미리보기 사용자', createdAt: now().toISOString(), maxSlots: 2, instagramId: null, adFree: false };
     write(USER_KEY, user);
     write(LOGIN_KEY, true);
     write('love_alarm_user', user);
     return { user, isNewUser: !saved };
   };
+  const referrals = createReferralPreview(storage, currentUser, now);
+  function referralSummary(action = () => referrals.summary()) {
+    const summary = action();
+    let user = requireUser();
+    const credited = new Set(user.referralSlotCredits || []);
+    for (const grant of referrals.credits()) if (grant.kind === 'slot' && !credited.has(grant.id)) {
+      credited.add(grant.id); user = updateUser({ maxSlots: user.maxSlots + grant.quantity, referralSlotCredits: [...credited] });
+    }
+    return { ...summary, balance: passes().balance, user };
+  }
   const getAlarms = async () => { requireUser(); return read(ALARMS_KEY, []); };
   let pendingUsername = '';
   const receivedState = async () => {
@@ -110,6 +127,9 @@ export function createPreviewApi(storage, now = () => new Date()) {
 
   return {
     isPreview: true,
+    getReferralSummary: async () => referralSummary(),
+    redeemReferral: async code => referralSummary(() => referrals.redeem(code)),
+    simulateReferral: async stage => referralSummary(() => referrals.simulate(stage)),
     messagePassIAP,
     getRewardSummary: async () => {
       const user = requireUser();
@@ -138,6 +158,7 @@ export function createPreviewApi(storage, now = () => new Date()) {
     getCurrentUser: currentUser,
     withdrawAccount: async () => {
       requireUser();
+      referrals.retire();
       for (const key of [USER_KEY, LOGIN_KEY, ALARMS_KEY, PASSES_KEY, REACTIONS_KEY, REPORTS_KEY]) storage.removeItem(key);
       storage.removeItem('_love_alarm_preview_alarm_targets');
       storage.removeItem('love_alarm_user');
@@ -162,17 +183,18 @@ export function createPreviewApi(storage, now = () => new Date()) {
       const alarms = await getAlarms();
       if (alarms.length >= user.maxSlots) throw new Error('알람 슬롯이 가득 찼어요.');
       if (alarms.some(alarm => alarm.targetInstagramId === targetInstagramId)) throw new Error('이미 등록한 알람이에요.');
-      const alarm = { id: crypto.randomUUID(), userId: user.id, fromInstagramId, targetInstagramId, message, status: 'waiting', createdAt: new Date().toISOString() };
+      const matched = storage.getItem('love_alarm_demo_scenario') && targetInstagramId === 'demo_crush';
+      const alarm = { id: crypto.randomUUID(), userId: user.id, fromInstagramId, targetInstagramId, message, status: matched ? 'matched' : 'waiting', createdAt: now().toISOString() };
       write(ALARMS_KEY, [alarm, ...alarms]);
       alarmRewards();
-      return { alarm, matched: false };
+      return { alarm, matched: !!matched };
     },
     deleteAlarm: async id => {
       alarmRewards();
       write(ALARMS_KEY, (await getAlarms()).filter(alarm => alarm.id !== id));
       return { success: true };
     },
-    getLikeCount: async () => ({ count: 0 }),
+    getLikeCount: async () => ({ count: storage.getItem('love_alarm_demo_scenario') ? 3 : 0 }),
     getSentMessages: async () => (await getAlarms()).filter(alarm => alarm.message).map(alarm => ({ ...alarm, reactions: [] })),
     getReceivedMessageState: receivedState,
     getReceivedMessages: async () => (await receivedState()).messages,

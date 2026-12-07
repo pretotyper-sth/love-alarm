@@ -513,6 +513,8 @@ const serverApi = {
 
   getReceivedMessageState: () => messageRequest('/messages/received'),
   getMessagePassWallet: () => messageRequest('/message-passes'),
+  getReferralSummary: () => messageRequest('/referrals'),
+  redeemReferral: code => messageRequest('/referrals/redeem', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }),
   getRewardSummary: () => messageRequest('/message-passes/reward-summary', { method: 'POST' }),
   getInstagramReward: () => messageRequest('/message-passes/instagram-reward'),
   getAlarmRewards: () => messageRequest('/message-passes/alarm-rewards'),
@@ -632,7 +634,7 @@ const serverApi = {
   },
 };
 
-const rawApi = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+const rawApi = import.meta.env.VITE_WEB_DEMO === '1' || (import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname))
   ? createPreviewApi(localStorage)
   : serverApi;
 export const accountData = createAccountData(createMessageData(rawApi), localStorage);

@@ -55,7 +55,7 @@ export function LikeCountSheet({ open, onClose, onResult }) {
   }, [open]);
 
   useEffect(() => {
-    if (!open || isAdFree()) return undefined;
+    if (!open || isAdFree() || import.meta.env.VITE_WEB_DEMO === '1') return undefined;
 
     let cancelled = false;
 
@@ -234,6 +234,7 @@ export function LikeCountSheet({ open, onClose, onResult }) {
 }
 
 async function showRewardedAd({ isAdLoadedRef }) {
+  if (import.meta.env.VITE_WEB_DEMO === '1') return { rewarded: true, skipped: true };
   try {
     const { GoogleAdMob } = await import('@apps-in-toss/web-framework');
 

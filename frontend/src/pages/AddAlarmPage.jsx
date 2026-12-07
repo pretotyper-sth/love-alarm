@@ -100,7 +100,7 @@ export function AddAlarmPage() {
 
   // 페이지 진입 시 광고 사전 로드 (Preload) - 검수 필수 요건
   useEffect(() => {
-    if (!api.hasSession()) return;
+    if (!api.hasSession() || import.meta.env.VITE_WEB_DEMO === '1') return;
     const preloadAd = async () => {
       try {
         const { GoogleAdMob } = await import('@apps-in-toss/web-framework');
@@ -157,7 +157,7 @@ export function AddAlarmPage() {
   // 리워드 광고 표시 함수 (문서: https://developers-apps-in-toss.toss.im/ads/develop.html)
   const showRewardedAd = async () => {
     // 30일 체크인 보상 수령 시 광고 면제
-    if (isAdFree()) {
+    if (import.meta.env.VITE_WEB_DEMO === '1' || isAdFree()) {
       return { rewarded: true, skipped: true };
     }
 

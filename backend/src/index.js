@@ -8,6 +8,8 @@ import { fileURLToPath } from 'url';
 import path from 'path';
 
 // Routes
+import referralRoutes from './routes/referrals.js';
+import { startReferralNotifications } from './services/referralNotifications.js';
 import authRoutes from './routes/auth.js';
 import userRoutes from './routes/users.js';
 import alarmRoutes from './routes/alarms.js';
@@ -95,6 +97,7 @@ app.use((req, res, next) => {
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/referrals', referralRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/alarms', alarmRoutes);
 app.use('/api/feedback', feedbackRoutes);
@@ -122,6 +125,7 @@ app.use((err, req, res, next) => {
 
 // Start server (httpServer 사용!)
 httpServer.listen(PORT, () => {
+  startReferralNotifications(prisma);
   console.log(`🚀 서버가 http://localhost:${PORT} 에서 실행 중입니다.`);
   console.log(`🔌 WebSocket 활성화됨`);
   recordDbActivity(prisma).then(

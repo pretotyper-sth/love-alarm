@@ -43,6 +43,7 @@ async function flushEvents() {
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden') void flushEvents();});
 window.addEventListener('pagehide',()=>{void flushEvents();});
 function track(type,name,params={}) {
+  if (import.meta.env.VITE_WEB_DEMO === '1') return;
   const safeParams = cleanParams(params);
   if (type === 'click' && !acceptClick(`${name}:${JSON.stringify(safeParams)}`)) return;
   try { queueEvent(type,name,safeParams); } catch { /* Restricted browser storage must not block the product. */ }

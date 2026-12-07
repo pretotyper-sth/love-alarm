@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createReferralPreview, REFERRAL_PASSES} from './preview.js';
+import {createPreviewApi} from '../utils/previewApi.js';
+const storage=()=>{const data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};};
+const today=new Date('2026-12-06T03:00:00Z');
+const member=(id,patch={})=>({id,tossUserId:'toss-'+id,createdAt:today.toISOString(),...patch});
+
+test('new signup with an invite earns ten for both people without Instagram verification',()=>{
+  const saved=storage();let user=member('host');const referrals=createReferralPreview(saved,()=>user,()=>today);
+  const code=referrals.summary().code;user=member('friend');
+  assert.equal(referrals.redeem(code.toLowerCase()).received.status,'completed');
+  assert.equal(referrals.credits()[0].quantity,REFERRAL_PASSES);
+  referrals.summary();assert.equal(referrals.credits().length,1);
+  assert.throws(()=>referrals.redeem(code),/한 번만/);
+  user=member('host');assert.equal(referrals.summary().earned,10);
+});
+
+test('self referrals, old accounts and rejoining under the same Toss identity do not grant again',()=>{
+  const saved=storage();let user=member('host');const referrals=createReferralPreview(saved,()=>user,()=>today);
+  const code=referrals.summary().code;
+  assert.throws(()=>referrals.redeem(code),/내 초대/);
+  assert.throws(()=>referrals.redeem('BAD'),/8자리/);
+  assert.throws(()=>referrals.redeem('BADCODE1'),/다시 확인/);
+  user=member('old',{createdAt:'2026-10-01T00:00:00Z'});assert.throws(()=>referrals.redeem(code),/기간/);
+  user=member('friend');referrals.redeem(code);
+  user=member('friend-rejoined',{tossUserId:'toss-friend'});assert.throws(()=>referrals.redeem(code),/한 번만/);
+  user=member('host-rejoined',{tossUserId:'toss-host'});assert.throws(()=>referrals.redeem(code),/내 초대/);
+  user=member('host');assert.equal(referrals.summary().completed,1);
+  user=null;assert.throws(()=>referrals.summary(),{status:401});
+});
+
+test('invites are uncapped, third signup grants one permanent slot, and credit is not replayed',async()=>{
+  const saved=storage(),api=createPreviewApi(saved,()=>today);
+  await assert.rejects(api.getReferralSummary(),{status:401});
+  await assert.rejects(api.simulateReferral('joined'),{status:401});
+  await api.login();
+  assert.equal((await api.simulateReferral('joined')).balance,10);
+  assert.equal((await api.simulateReferral('joined')).user.maxSlots,2);
+  const third=await api.simulateReferral('joined');assert.equal(third.balance,30);assert.equal(third.user.maxSlots,3);
+  for(let i=3;i<20;i++)await api.simulateReferral('joined');
+  const final=await api.getReferralSummary();assert.equal(final.completed,20);assert.equal(final.balance,200);assert.equal(final.user.maxSlots,3);
+  assert.equal((await createPreviewApi(saved,()=>today).getReferralSummary()).balance,200);
+  await api.verifyInstagramStart('me');await api.verifyInstagramConfirm('preview-verification','123456');
+  assert.equal((await api.openReceivedMessage('preview-message-1')).balance,199);
+  assert.equal((await api.getReferralSummary()).balance,199);
+});
+
+test('receiving a code grants immediately; withdrawal and signup cannot recover past rewards',async()=>{
+  const api=createPreviewApi(storage(),()=>today);
+  assert.deepEqual(await api.getLikeCount('someone'),{count:0});
+  await api.login();assert.equal((await api.redeemReferral('FRIEND01')).balance,10);
+  assert.equal((await api.getMessagePassWallet()).balance,10);
+  await api.withdrawAccount();await api.login();
+  assert.equal((await api.getReferralSummary()).balance,0);
+  await assert.rejects(api.redeemReferral('FRIEND01'),/한 번만/);
+  api.logout();await assert.rejects(api.redeemReferral('FRIEND01'),{status:401});
+});
+
+test('previously saved invitations waiting for Instagram settle once under signup-only rules',()=>{
+  const saved=storage();let user=member('host');const referrals=createReferralPreview(saved,()=>user,()=>today);
+  referrals.summary();const state=JSON.parse(saved.getItem('love_alarm_preview_referrals_v1'));
+  state.invites.push({id:'old-pending',inviter:'host',invitee:'previous-friend',status:'pending'});
+  saved.setItem('love_alarm_preview_referrals_v1',JSON.stringify(state));
+  assert.equal(referrals.summary().earned,10);assert.equal(referrals.summary().earned,10);
+});

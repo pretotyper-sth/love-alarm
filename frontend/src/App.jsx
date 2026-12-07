@@ -17,6 +17,9 @@ import { BottomNav } from './components/BottomNav';
 import { storage } from './utils/storage';
 import { api } from './utils/api';
 import './App.css';
+import { scenarios } from './demo/scenarios';
+import { DemoNavigation } from './demo/Navigation';
+import { InvitePage } from './referral/InvitePage';
 import { insideToss, isExitRoot, backDismissStack, useBackDismiss, subscribeNativeBack, updateExitNavigationBar } from './utils/backNavigation';
 
 // 앱 종료 처리
@@ -116,7 +119,7 @@ function setupHistoryGuard() {
   window.history.pushState({ ...state, isExitGuard: false, loveAlarmBackGuard: true }, '');
 }
 
-const TAB_PATHS = ['/alarms', '/rewards', '/more'];
+const TAB_PATHS = ['/alarms', '/rewards', '/invite', '/more'];
 
 // 네비게이션 추적 컴포넌트 (히스토리 가드 설정)
 function NavigationTracker() {
@@ -134,6 +137,11 @@ function NavigationTracker() {
 
 // Memory routes keep Toss at its native root, including after returning from a child page.
 function AppRouter({ children }) {
+  if (import.meta.env.VITE_WEB_DEMO === '1') {
+    const scenario = scenarios.find(item => item.id === new URLSearchParams(location.search).get('scenario')) || scenarios[0];
+    const entry = { pathname: scenario.path, state: scenario.id === 'match' ? { fromInstagramId: 'demo_me', targetInstagramId: 'demo_crush' } : null };
+    return <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>;
+  }
   return insideToss()
     ? <MemoryRouter initialEntries={[window.location.pathname + window.location.search]}>{children}</MemoryRouter>
     : <BrowserRouter>{children}</BrowserRouter>;
@@ -231,9 +239,10 @@ function AppRoutes() {
 
   return (
     <>
-      {api.isPreview && <div className="preview-status"><span>로컬 미리보기 · {user ? '로그인됨' : '로그인 없이 둘러보기'}</span>
+      {api.isPreview && <div className="preview-status"><span>{import.meta.env.VITE_WEB_DEMO === '1' ? '웹 데모' : '로컬 미리보기'} · {user ? '로그인됨' : '로그인 없이 둘러보기'}</span>
         {user && <button onClick={logout}>가상 로그아웃</button>}</div>}
       <AppRouter>
+        {import.meta.env.VITE_WEB_DEMO === '1' && <DemoNavigation />}
         <NavigationTracker />
         <NativeBackNavigation onExit={openExitModal} />
         <TabLayout>
@@ -289,6 +298,7 @@ function AppRoutes() {
               path="/messages" 
               element={hasVisited ? <MessagesPage key={user?.id || 'guest'} /> : <Navigate to="/" replace />}
             />
+            <Route path="/invite" element={hasVisited ? <InvitePage /> : <Navigate to="/" replace />} />
             <Route path="/error" element={<ErrorPage />} />
           </Routes>
         </TabLayout>

@@ -113,6 +113,10 @@ export function InstagramAuthSheet({
   const handleConfirm = useCallback(async (codeStr) => {
     if (confirmingRef.current || !sessionId || !codeStr || codeStr.length !== 6) return;
     confirmingRef.current = true;
+    if (!await requireLogin('인스타그램 인증을 완료하려면 로그인이 필요해요')) {
+      confirmingRef.current = false;
+      return;
+    }
 
     setIsConfirming(true);
     setError('');
@@ -131,7 +135,7 @@ export function InstagramAuthSheet({
     } finally {
       setIsConfirming(false);
     }
-  }, [sessionId, username, onSuccess]);
+  }, [sessionId, username, onSuccess, requireLogin]);
 
   const handleOtpChange = (index, value) => {
     if (!/^\d*$/.test(value)) return;

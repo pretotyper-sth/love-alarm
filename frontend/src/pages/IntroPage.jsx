@@ -20,7 +20,7 @@ export function IntroPage({ onComplete }) {
     logClick('intro_browse_click');
     if (onComplete) onComplete();
     else storage.set('has_visited_intro', true);
-    navigate('/alarms', { replace: true });
+    navigate(sessionStorage.getItem('love_alarm_invite_code') ? '/invite' : '/alarms', { replace: true });
   };
 
   return (

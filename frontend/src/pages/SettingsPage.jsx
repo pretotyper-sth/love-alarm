@@ -30,6 +30,12 @@ const LIKE_COUNT_CHECKED_AT_KEY = 'love_alarm_like_count_checked_at';
 // 공유 기능 (getTossShareLink + OG 이미지)
 const handleShareApp = async () => {
   logClick('settings_share_click');
+  if (import.meta.env.VITE_WEB_DEMO === '1') {
+    const url = new URL('/demo.html', location.origin).href;
+    if (navigator.share) await navigator.share({ title: '좋아하면 울리는 · 웹 데모', url }).catch(() => {});
+    else window.prompt('데모 링크를 복사해 주세요', url);
+    return;
+  }
   try {
     const { getTossShareLink, share } = await import('@apps-in-toss/web-framework');
     

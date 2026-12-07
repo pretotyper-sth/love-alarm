@@ -182,10 +182,13 @@ router.patch('/:id/settings', async (req, res) => {
     const { id } = req.params;
     const { pushEnabled, tossAppEnabled, messagePushEnabled, messageTossAppEnabled } = req.body;
 
-    const ALLOWED_FIELDS = ['pushEnabled', 'tossAppEnabled', 'messagePushEnabled', 'messageTossAppEnabled'];
+    const ALLOWED_FIELDS = ['pushEnabled', 'tossAppEnabled', 'messagePushEnabled', 'messageTossAppEnabled', 'rewardNotificationsEnabled'];
     const updateData = {};
     for (const field of ALLOWED_FIELDS) {
-      if (req.body[field] !== undefined) updateData[field] = req.body[field];
+      if (req.body[field] !== undefined) {
+        if (typeof req.body[field] !== 'boolean') return res.status(400).json({ error: '알림 설정을 확인해 주세요.' });
+        updateData[field] = req.body[field];
+      }
     }
 
     if (Object.keys(updateData).length === 0) {
