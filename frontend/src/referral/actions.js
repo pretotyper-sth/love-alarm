@@ -18,7 +18,7 @@ export async function allowReferralNotifications(api) {
     let cleanup;
     const finish = value => { resolve(value); queueMicrotask(() => cleanup?.()); };
     cleanup = Notification.requestAgreement({
-      options: { templateCode: 'STD_15595_142665_PARTNER' },
+      options: { templateCode: 'love-alarm-referral_reward' },
       onEvent: ({ type }) => finish(type === 'newAgreement' || type === 'alreadyAgreed'),
       onError: error => { reject(error); queueMicrotask(() => cleanup?.()); },
     });
