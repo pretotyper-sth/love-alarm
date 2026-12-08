@@ -1,5 +1,6 @@
 export const REFERRAL_PASSES = 10;
 export const REFERRAL_BONUS_AT = 3;
+export const REFERRAL_LIMIT = 10;
 const KEY = 'love_alarm_preview_referrals_v1';
 const DAY = 86400000;
 
@@ -25,7 +26,8 @@ export function createReferralPreview(storage, getUser, now = () => new Date()) 
     if (invite.status === 'completed') return;
     if (identity(state, invite.inviter) === identity(state, invite.invitee)) throw new Error('본인 초대는 보상을 받을 수 없어요.');
     if (state.invites.some(i => i.id !== invite.id && i.status === 'completed' && identity(state, i.invitee) === identity(state, invite.invitee))) throw new Error('이미 초대 보상을 받은 계정이에요.');
-    const count = state.invites.filter(i => i.inviter === invite.inviter && i.status === 'completed').length;
+    const count = state.invites.filter(i => identity(state, i.inviter) === identity(state, invite.inviter) && i.status === 'completed').length;
+    if (count >= REFERRAL_LIMIT) throw Object.assign(new Error('이 초대 코드는 10명 초대가 완료됐어요. 다른 코드를 등록해 주세요.'), { code: 'REFERRAL_LIMIT_REACHED' });
     invite.status = 'completed'; invite.completedAt = now().toISOString();
     state.grants.push({ id: `invite:${invite.id}:host`, userId: invite.inviter, kind: 'passes', quantity: REFERRAL_PASSES }, { id: `invite:${invite.id}:guest`, userId: invite.invitee, kind: 'passes', quantity: REFERRAL_PASSES });
     if (count + 1 === REFERRAL_BONUS_AT) state.grants.push({ id: `milestone:${invite.inviter}:3`, userId: invite.inviter, kind: 'slot', quantity: 1 });
@@ -41,10 +43,10 @@ export function createReferralPreview(storage, getUser, now = () => new Date()) 
   function summary() {
     const user = account(), state = read(), own = sync(state, user);
     save(state);
-    const invitations = state.invites.filter(i => i.inviter === user.id);
+    const invitations = state.invites.filter(i => identity(state, i.inviter) === own.identity);
     const invitation = received(state, own);
     const completed = invitations.filter(i => i.status === 'completed').length;
-    return { code: own.code, completed, earned: state.grants.filter(g => g.userId === user.id && g.kind === 'passes' && !g.retired).reduce((sum, g) => sum + g.quantity, 0), milestoneGranted: state.grants.some(g => g.userId === user.id && g.kind === 'slot' && !g.retired), canRedeem: !invitation && !!own.createdAt && now() - new Date(own.createdAt) <= 7 * DAY, received: invitation ? { status: invitation.status } : null, invitations: invitations.map((i, index) => ({ id: i.id, label: `친구 ${index + 1}`, status: i.status })) };
+    return { code: own.code, completed, limit: REFERRAL_LIMIT, canInvite: completed < REFERRAL_LIMIT, earned: state.grants.filter(g => g.userId === user.id && g.kind === 'passes' && !g.retired).reduce((sum, g) => sum + g.quantity, 0), milestoneGranted: state.grants.some(g => g.userId === user.id && g.kind === 'slot' && !g.retired), canRedeem: !invitation && !!own.createdAt && now() - new Date(own.createdAt) <= 7 * DAY, received: invitation ? { status: invitation.status } : null, invitations: invitations.map((i, index) => ({ id: i.id, label: `친구 ${index + 1}`, status: i.status })) };
   }
   function redeem(value) {
     const user = account(), state = read(), own = sync(state, user);

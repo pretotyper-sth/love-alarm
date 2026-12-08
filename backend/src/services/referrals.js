@@ -3,6 +3,7 @@ import { lockWallet, MessagePassError } from './messagePasses.js';
 
 export const REFERRAL_PASSES = 10;
 export const REFERRAL_BONUS_AT = 3;
+export const REFERRAL_LIMIT = 10;
 const identityOf = user => createHash('sha256').update(`referral:${user.tossUserId}`).digest('hex');
 const fail = (message, code) => { throw new MessagePassError(message, 409, code); };
 
@@ -25,7 +26,7 @@ export async function referralSummary(db, user) {
   ]);
   const completed = await db.referral.count({ where: { inviterKey: own.identity } });
   return {
-    code: own.code, completed, earned: entries._sum.delta || 0, milestoneGranted: own.milestoneGranted,
+    code: own.code, completed, limit: REFERRAL_LIMIT, canInvite: completed < REFERRAL_LIMIT, earned: entries._sum.delta || 0, milestoneGranted: own.milestoneGranted,
     canRedeem: !received && Date.now() - own.firstJoinedAt.getTime() <= 7 * 86400000,
     received: received ? { status: 'completed' } : null,
     invitations: invitations.map((i, n) => ({ id: i.id, label: `친구 ${completed - n}`, status: 'completed' })),
@@ -48,13 +49,15 @@ export async function redeemReferral(db, user, value) {
     const own = await tx.referralParticipant.findUniqueOrThrow({ where: { identity: ownKey } });
     if (await tx.referral.findUnique({ where: { inviteeKey: ownKey } })) fail('초대 코드는 한 번만 등록할 수 있어요.', 'ALREADY_REFERRED');
     if (Date.now() - own.firstJoinedAt.getTime() > 7 * 86400000) fail('초대 코드 등록 기간이 지났어요.', 'REFERRAL_EXPIRED');
+    const completed = await tx.referral.count({ where: { inviterKey: host.identity } });
+    if (completed >= REFERRAL_LIMIT) fail('이 초대 코드는 10명 초대가 완료됐어요. 다른 코드를 등록해 주세요.', 'REFERRAL_LIMIT_REACHED');
     const invite = await tx.referral.create({ data: { inviterKey: host.identity, inviteeKey: ownKey } });
     for (const id of [host.userId, user.id]) {
       await tx.messagePassEntry.create({ data: { userId: id, delta: REFERRAL_PASSES, reason: 'referral', reference: `referral:${invite.id}:${id}` } });
       await tx.user.update({ where: { id }, data: { messagePassBalance: { increment: REFERRAL_PASSES } } });
       if (accounts.get(id).rewardNotificationsEnabled) await tx.referralNotification.create({ data: { userId: id, kind: 'passes', reference: `referral:${invite.id}:${id}` } });
     }
-    const count = await tx.referral.count({ where: { inviterKey: host.identity } });
+    const count = completed + 1;
     const milestone = count >= REFERRAL_BONUS_AT ? await tx.referralParticipant.updateMany({ where: { identity: host.identity, milestoneGranted: false }, data: { milestoneGranted: true } }) : { count: 0 };
     if (milestone.count) {
       await tx.user.update({ where: { id: host.userId }, data: { maxSlots: { increment: 1 } } });

@@ -5,3 +5,5 @@
 .invite-hero .invite-privacy{font-size:13px;line-height:1.6;text-align:left;margin-top:14px;word-break:keep-all}.invite-feedback-toast{max-width:calc(100% - 32px);width:max-content}.invite-feedback-toast .custom-toast-text{white-space:normal;overflow-wrap:anywhere}.invite-feedback-toast .custom-toast-content{max-width:344px;font-size:14px;line-height:1.5}
 
 .invite-notifications{display:flex;align-items:center;gap:16px;justify-content:space-between}.invite-notifications h2{font-size:17px;margin:0 0 6px}.invite-notifications p{font-size:13px;color:#8b95a1;line-height:1.5;margin:0}.invite-notifications>div{min-width:0}
+
+.invite-hero .invite-limit{font-size:13px;line-height:1.6;margin:14px 0 0;color:#6b7684}.invite-code-line button:disabled{opacity:.45;cursor:default}

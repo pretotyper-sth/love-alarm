@@ -30,7 +30,7 @@ test('self referrals, old accounts and rejoining under the same Toss identity do
   user=null;assert.throws(()=>referrals.summary(),{status:401});
 });
 
-test('invites are uncapped, third signup grants one permanent slot, and credit is not replayed',async()=>{
+test('invites stop at ten, third signup grants one permanent slot, and credit is not replayed',async()=>{
   const saved=storage(),api=createPreviewApi(saved,()=>today);
   await assert.rejects(api.getReferralSummary(),{status:401});
   await assert.rejects(api.simulateReferral('joined'),{status:401});
@@ -38,12 +38,15 @@ test('invites are uncapped, third signup grants one permanent slot, and credit i
   assert.equal((await api.simulateReferral('joined')).balance,10);
   assert.equal((await api.simulateReferral('joined')).user.maxSlots,2);
   const third=await api.simulateReferral('joined');assert.equal(third.balance,30);assert.equal(third.user.maxSlots,3);
-  for(let i=3;i<20;i++)await api.simulateReferral('joined');
-  const final=await api.getReferralSummary();assert.equal(final.completed,20);assert.equal(final.balance,200);assert.equal(final.user.maxSlots,3);
-  assert.equal((await createPreviewApi(saved,()=>today).getReferralSummary()).balance,200);
+  for(let i=3;i<10;i++)await api.simulateReferral('joined');
+  const final=await api.getReferralSummary();assert.equal(final.completed,10);assert.equal(final.balance,100);assert.equal(final.user.maxSlots,3);
+  assert.equal(final.limit,10);assert.equal(final.canInvite,false);
+  await assert.rejects(api.simulateReferral('joined'),{code:'REFERRAL_LIMIT_REACHED'});
+  assert.equal((await api.getReferralSummary()).balance,100);
+  assert.equal((await createPreviewApi(saved,()=>today).getReferralSummary()).balance,100);
   await api.verifyInstagramStart('me');await api.verifyInstagramConfirm('preview-verification','123456');
-  assert.equal((await api.openReceivedMessage('preview-message-1')).balance,199);
-  assert.equal((await api.getReferralSummary()).balance,199);
+  assert.equal((await api.openReceivedMessage('preview-message-1')).balance,99);
+  assert.equal((await api.getReferralSummary()).balance,99);
 });
 
 test('receiving a code grants immediately; withdrawal and signup cannot recover past rewards',async()=>{
@@ -63,4 +66,17 @@ test('previously saved invitations waiting for Instagram settle once under signu
   state.invites.push({id:'old-pending',inviter:'host',invitee:'previous-friend',status:'pending'});
   saved.setItem('love_alarm_preview_referrals_v1',JSON.stringify(state));
   assert.equal(referrals.summary().earned,10);assert.equal(referrals.summary().earned,10);
+});
+
+test('a full code rejects new guests without consuming their attribution; rejoining cannot reset its cap',()=>{
+  const saved=storage();let user=member('host');const referrals=createReferralPreview(saved,()=>user,()=>today);
+  const code=referrals.summary().code;
+  for(let i=0;i<10;i++){user=member('friend'+i);referrals.redeem(code);}
+  user=member('eleventh');assert.throws(()=>referrals.redeem(code),{code:'REFERRAL_LIMIT_REACHED'});
+  assert.equal(referrals.summary().received,null);assert.equal(referrals.summary().earned,0);
+  user=member('host-rejoined',{tossUserId:'toss-host'});const rejoined=referrals.summary();
+  assert.equal(rejoined.completed,10);assert.equal(rejoined.canInvite,false);
+  assert.throws(()=>referrals.simulate('joined'),{code:'REFERRAL_LIMIT_REACHED'});
+  user=member('another-host');const another=referrals.summary().code;
+  user=member('eleventh');assert.equal(referrals.redeem(another).earned,10);
 });

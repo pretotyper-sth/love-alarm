@@ -87,6 +87,24 @@ test('referrals: authenticated attribution, atomic rewards, lifetime receipts an
       assert.equal(calls, 2);
       assert.equal((await db.referralNotification.findUnique({ where: { id: records[0].id } })).status, 'sent');
     });
+    await t.test('two registrations race for the tenth place; only one pays, including after host rejoin', async () => {
+      const hostRejoined = await db.user.findUniqueOrThrow({ where: { tossUserId: host.tossUserId } });
+      const code = (await referralSummary(db, hostRejoined)).code;
+      await redeemReferral(db, await member(), code); // ninth lifetime invite
+      const candidates = [await member(), await member()];
+      const results = await Promise.allSettled(candidates.map(user => redeemReferral(db, user, code)));
+      assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+      assert.equal(results.find(r => r.status === 'rejected').reason.code, 'REFERRAL_LIMIT_REACHED');
+      const summary = await referralSummary(db, hostRejoined);
+      assert.equal(summary.completed, 10); assert.equal(summary.limit, 10); assert.equal(summary.canInvite, false);
+      assert.equal(summary.balance, 30); // rejoined account earned only its last three invites
+      const rejected = candidates[results.findIndex(r => r.status === 'rejected')];
+      assert.equal((await referralSummary(db, rejected)).received, null);
+      assert.equal((await referralSummary(db, rejected)).balance, 0);
+      const other = await member();
+      await redeemReferral(db, rejected, (await referralSummary(db, other)).code);
+      assert.equal((await referralSummary(db, rejected)).balance, 10);
+    });
   } finally {
     await new Promise(r => server.close(r));
     const identities = await db.referralParticipant.findMany({ where: { userId: { in: users.map(u => u.id) } }, select: { identity: true } });
