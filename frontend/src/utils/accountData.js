@@ -82,10 +82,14 @@ export function createAccountData(base, storage, now = Date.now) {
     state.wallet = request;
     return request;
   };
+  // Keep display fields only. Never restore the account profile or invitation list from this snapshot.
+  function referralDisplay({ balance, code, completed, limit, earned, milestoneGranted, canInvite, canRedeem, received }) {
+    return { balance, referral: { code, completed, limit, earned, milestoneGranted, canInvite, canRedeem, received } };
+  }
   const changes = {
-    getReferralSummary: result => ({ balance: result.balance }),
-    redeemReferral: result => ({ balance: result.balance }),
-    simulateReferral: result => ({ balance: result.balance }),
+    getReferralSummary: referralDisplay,
+    redeemReferral: referralDisplay,
+    simulateReferral: referralDisplay,
     claimInstagramReward: result => ({ instagram: { claimed: result.claimed, verified: result.verified }, balance: result.balance }),
     claimAlarmReward: result => ({ alarms: { count: result.count, rewards: result.rewards }, balance: result.balance }),
     claimCheckinPass: result => ({ checkin: result, balance: result.balance }),

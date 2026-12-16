@@ -4,6 +4,7 @@ import { Button } from '@toss/tds-mobile';
 import { ToastIcon } from '../components/ToastIcon';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../utils/api';
+import { useAccountData } from '../utils/useAccountData';
 import { insideToss } from '../utils/backNavigation';
 import { REFERRAL_PASSES, REFERRAL_BONUS_AT, REFERRAL_LIMIT } from './preview';
 import { inviteError, loadInvitation, redeemInvitation } from './actions';
@@ -22,16 +23,19 @@ export function InviteBanner() {
 
 export function InvitePage() {
   const {user,setUser,requireLogin} = useAuth();
-  const [summary,setSummary]=useState(null), [busy,setBusy]=useState(false), [error,setError]=useState(''), [notice,setNotice]=useState('');
+  const [liveSummary,setSummary]=useState(null), [busy,setBusy]=useState(false), [error,setError]=useState(''), [notice,setNotice]=useState('');
   const [code,setCode]=useState(''), [receivedCode]=useState(()=>sessionStorage.getItem('love_alarm_invite_code') || '');
   const userId = user?.id;
+  const accountData = useAccountData();
+  const cached = userId && accountData?.userId === userId ? accountData.referral : null;
+  const summary = userId && liveSummary?.user?.id === userId ? liveSummary : cached;
   const lock=useRef(false), load=useRef(null);
   const apply = useCallback(result => { setSummary(result); if(result.user)setUser(result.user); }, [setUser]);
   const feedback = error || notice;
   useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>{setNotice('');setError('');},3000);return()=>clearTimeout(timer);},[feedback]);
   useEffect(()=>{if(receivedCode)setCode(receivedCode);},[receivedCode]);
   useEffect(()=>{
-    if(!userId){setSummary(null);return;}
+    if(!userId){load.current=null;setSummary(null);return;}
     let active=true;
     const key = `${userId}:${receivedCode}`;
     if (load.current?.key !== key) load.current = { key, promise: loadInvitation(api, receivedCode) };
@@ -72,7 +76,7 @@ export function InvitePage() {
   });}
   async function copyCode() {
     await action(async account => {
-      const next = summary?.user?.id === account.id ? summary : await api.getReferralSummary();
+      const next = userId === account.id && summary?.code ? summary : await api.getReferralSummary();
       if (next !== summary) apply(next);
       if (next.canInvite === false) {
         setNotice('초대 가능한 10명을 모두 초대했어요.');
@@ -116,9 +120,9 @@ export function InvitePage() {
           </button>
         </div>
       </div>
-      {!!summary?.invitations.length&&<details className="invite-history"><summary>초대 현황 보기</summary><ul>{summary.invitations.map(item=><li key={item.id}><span>{item.label}</span><strong>{item.status==='completed'?'10장 지급 완료':'보상 대상 제외'}</strong></li>)}</ul></details>}
+      {!!summary?.invitations?.length&&<details className="invite-history"><summary>초대 현황 보기</summary><ul>{summary.invitations.map(item=><li key={item.id}><span>{item.label}</span><strong>{item.status==='completed'?'10장 지급 완료':'보상 대상 제외'}</strong></li>)}</ul></details>}
     </section>
-    {(!user || summary?.canRedeem || summary?.received) && <section className="invite-redeem">
+    <section className="invite-redeem">
       {summary?.received ? <>
         <h2>초대 보상 내역</h2>
         <div className="invite-redeemed" role="status">
@@ -138,11 +142,11 @@ export function InvitePage() {
           <label htmlFor="referral-code">초대 코드</label>
           <div>
             <input id="referral-code" value={code} onChange={e=>setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8))} placeholder="8자리 코드 입력" autoCapitalize="characters" autoComplete="off"/>
-            <button type="submit" disabled={busy||code.length!==8}>등록</button>
+            <button type="submit" disabled={busy||code.length!==8||summary?.canRedeem === false}>등록</button>
           </div>
         </form>
       </>}
-    </section>}
+    </section>
     {api.isPreview&&<details className="invite-preview"><summary>로컬 체험 도구</summary><p>가상 친구 가입으로 보상 지급을 확인해요. 예시 코드는 <b>FRIEND01</b>이에요.</p><button disabled={busy||!user||limitReached} onClick={()=>action(async()=>{const next=await api.simulateReferral('joined');apply(next);setNotice(next.completed===3?'열람권 10장과 알람 슬롯 1개를 받았어요.':'열람권 10장을 받았어요.');})}>친구 가입 완료 체험</button></details>}
   </div>;
 }

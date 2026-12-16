@@ -64,6 +64,29 @@ try {
     for (const state of ['guest','member']) {
       for (const path of ['alarms','messages','rewards','notification-settings','invite']) await visit(path,state);
       assert.equal(await page.getByText('초대 보상 알림',{exact:true}).count(),0);
+      if (state === 'member') {
+        // Hold the background refresh until the returning screen has displayed and copied the code.
+        const original = await page.locator('.invite-code-line strong').innerText();
+        await page.locator('.bottom-nav').getByText('더보기').click();
+        await page.locator('.invite-page').waitFor({state:'detached'});
+        await page.evaluate(async () => {
+          const { api } = await import('/src/utils/api.js');
+          const read = api.getReferralSummary;
+          navigator.clipboard.writeText = async text => { window.copied = text; };
+          api.getReferralSummary = () => new Promise(resolve => {
+            window.resumeSummary = () => {
+              api.getReferralSummary = read;
+              resolve(read());
+            };
+          });
+        });
+        await page.locator('.bottom-nav').getByText('친구 초대').click();
+        await page.waitForFunction(() => !!window.resumeSummary);
+        assert.equal(await page.locator('.invite-code-line strong').innerText(), original);
+        await page.locator('.invite-code-line button').click();
+        await page.waitForFunction(value => window.copied === value, original);
+        await page.evaluate(() => window.resumeSummary());
+      }
       await page.locator('#referral-code').fill('FRIEND01');
       await page.evaluate(() => window.scrollTo(0,document.body.scrollHeight));
       assert.ok(await page.evaluate(() => document.querySelector('#referral-code').getBoundingClientRect().bottom <= document.querySelector('.bottom-nav').getBoundingClientRect().top));
@@ -87,12 +110,13 @@ try {
       await page.getByText('계속 이용하기').click();
       await page.locator('.withdrawal-sheet').waitFor({state:'hidden'});
     }
-    // 최초 가입 8일 후에는 수신 코드 등록만 닫히고 내 코드는 복사할 수 있다.
+    // 가입 8일째에도 등록란을 표시하고 내 코드 복사를 허용한다.
     await page.evaluate(() => {
       const account = JSON.parse(localStorage.getItem('love_alarm_preview_user'));
       account.createdAt = new Date(Date.now() - 8 * 86400000).toISOString();
       localStorage.setItem('love_alarm_preview_user', JSON.stringify(account));
       localStorage.removeItem('love_alarm_preview_referrals_v1');
+      localStorage.removeItem('love_alarm_account_data_v1:'+account.id);
     });
     await page.goto('/invite');
     await page.locator('.invite-code-line button').waitFor();
@@ -110,7 +134,11 @@ try {
     await page.locator('.invite-code-line button').click();
     await page.getByText('초대 코드를 복사했어요.').waitFor();
     assert.equal(await page.evaluate(() => window.copied),await page.locator('.invite-code-line strong').innerText());
-    assert.equal(await page.locator('.invite-redeem').count(),0);
+    assert.ok(await page.locator('#referral-code').isVisible());
+    await page.locator('#referral-code').fill('FRIEND01');
+    assert.ok(await page.locator('.invite-redeem button').isDisabled());
+    assert.equal(await page.getByText('초대 코드 등록 기간이 지났어요.').count(),0);
+    await checkLayout('invite-day8');
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(width+'px 로그인 전후 레이아웃 및 탈퇴 안내 통과');

@@ -170,3 +170,23 @@ test('confirmed verification and alarm creation keep reward rows populated while
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(cache.getSnapshot().alarms.count, 2);
 });
+
+test('invite code is available before refresh only to the same account and cleared at logout', async () => {
+  const f = setup();
+  f.base.getReferralSummary = async () => ({
+    user: {id:'a'}, code:'FRIEND01', canRedeem:true, invitations:[{id:1}], balance:3,
+  });
+  const cache = createAccountData(f.base, f.storage);
+  await cache.api.getReferralSummary();
+  const reopened = createAccountData(f.base, f.storage);
+  const saved = reopened.getSnapshot().referral;
+  assert.equal(saved.code, 'FRIEND01');
+  assert.equal(saved.user, undefined);
+  assert.equal(saved.invitations, undefined);
+  f.switchUser('b');
+  assert.equal(reopened.getSnapshot()?.referral, undefined);
+  f.switchUser('a');
+  reopened.api.logout();
+  f.switchUser('a');
+  assert.equal(reopened.getSnapshot()?.referral, undefined);
+});
