@@ -191,34 +191,31 @@ export function AddAlarmPage() {
       }
       
       // 광고 표시 및 보상 확인
-      const result = await new Promise((resolve, reject) => {
-        let rewarded = false;
-        
-        logClick('add_alarm_ad_start');
-        const cleanup = GoogleAdMob.showAppsInTossAdMob({
-          options: { adGroupId: REWARDED_AD_GROUP_ID },
-          onEvent: (event) => {
-            if (event.type === 'userEarnedReward') {
-              rewarded = true;
-              logClick('add_alarm_ad_complete');
-            }
-            if (event.type === 'dismissed') {
-              cleanup?.();
-              resolve({ rewarded });
-            }
-          },
-          onError: (error) => {
-            cleanup?.();
-            reject(error);
-          },
-        });
-      });
-      
-      // 광고 표시 후 다음 광고 미리 로드 (load → show → 다음 load)
       setIsAdLoaded(false);
-      
-      return result;
-      
+      let cleanup;
+      try {
+        return await new Promise((resolve, reject) => {
+          let rewarded = false;
+          logClick('add_alarm_ad_start');
+          cleanup = GoogleAdMob.showAppsInTossAdMob({
+            options: { adGroupId: REWARDED_AD_GROUP_ID },
+            onEvent: ({ type }) => {
+              if (type === 'failedToShow') {
+                // 표시 실패는 onError나 dismissed 없이 끝날 수 있다. 로드 실패와 동일하게 처리한다.
+                resolve({ rewarded: true, skipped: true });
+              } else if (type === 'userEarnedReward') {
+                rewarded = true;
+                logClick('add_alarm_ad_complete');
+              } else if (type === 'dismissed') {
+                resolve({ rewarded });
+              }
+            },
+            onError: reject,
+          });
+        });
+      } finally {
+        cleanup?.();
+      }
     } catch (error) {
       // 광고 로드 실패 시에도 알람 추가는 진행
       if (error?.code === 'AD_NOT_READY' || error?.code === 'AD_LOAD_FAILED') {

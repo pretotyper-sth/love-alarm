@@ -189,6 +189,41 @@ try {
       assert.ok(qa.frames > 0, '토스트 표시 프레임 누락');
       assert.deepEqual(qa.failures, [], '토스트 아이콘과 문구가 따로 표시됨');
     }
+    // 광고 표시 실패만 전달되고 dismissed나 onError가 오지 않아도 등록은 한 번 완료돼야 한다.
+    if (width === 390 || width === 360) {
+      await page.goto('/add-alarm');
+      await page.locator('#alarm-my-id').fill('qa_sender');
+      await page.locator('#alarm-target-id').fill('qa_friend');
+      await page.evaluate(async width => {
+        const sdk = performance.getEntriesByType('resource').find(r => r.name.includes('@apps-in-toss_web-framework.js'));
+        const { GoogleAdMob } = await import(sdk.name);
+        const { api } = await import('/src/utils/api.js');
+        window.adQA = { shows: 0, cleanups: 0, creates: 0 };
+        const create = api.createAlarm;
+        api.createAlarm = (...args) => { window.adQA.creates++; return create(...args); };
+        GoogleAdMob.loadAppsInTossAdMob = ({ onEvent }) => {
+          queueMicrotask(() => onEvent({ type: 'loaded' }));
+          return () => {};
+        };
+        GoogleAdMob.showAppsInTossAdMob = Object.assign(({ onEvent }) => {
+          window.adQA.shows++;
+          const events = width === 360 ? ['userEarnedReward', 'dismissed']
+            : window.adQA.shows === 1 ? ['dismissed'] : ['failedToShow'];
+          queueMicrotask(() => events.forEach(type => onEvent({ type })));
+          return () => { window.adQA.cleanups++; };
+        }, { isSupported: () => true });
+      }, width);
+      const submit = page.locator('.alarm-submit-footer button');
+      if (width === 390) {
+        await submit.click();
+        await page.waitForFunction(() => window.adQA.cleanups === 1);
+        assert.equal(await page.evaluate(() => window.adQA.creates), 0);
+      }
+      await submit.click();
+      await page.waitForURL('**/alarms', {timeout: 3000});
+      const attempts = width === 390 ? 2 : 1;
+      assert.deepEqual(await page.evaluate(() => window.adQA), { shows: attempts, cleanups: attempts, creates: 1 });
+    }
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(width+'px 로그인 전후 레이아웃 및 탈퇴 안내 통과');
