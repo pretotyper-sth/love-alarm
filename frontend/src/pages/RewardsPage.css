@@ -17,6 +17,8 @@
 
 /* ─── 체크인 항목 텍스트 영역 ─── */
 .checkin-contents {
+  word-break: keep-all;
+  text-wrap: balance;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -31,6 +33,7 @@
 }
 
 .checkin-repeat {
+  white-space: nowrap;
   font-weight: 400;
   color: #8b95a1;
   font-size: 13px;

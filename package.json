@@ -15,7 +15,9 @@
     "frontend:build": "cd frontend && vite build",
     "frontend:build:staging": "cd frontend && vite build --mode staging",
     "vite:dev": "cd frontend && vite --host",
-    "vite:build": "cd frontend && vite build --mode ${VITE_MODE:-production}"
+    "vite:build": "cd frontend && vite build --mode ${VITE_MODE:-production}",
+    "test:mobile": "node scripts/check-mobile.mjs",
+    "prebuild": "npm run test:mobile"
   },
   "dependencies": {
     "@apps-in-toss/web-framework": "3.11.0",
@@ -37,6 +39,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "playwright-core": "^1.66.0",
     "vite": "^7.2.4"
   }
 }

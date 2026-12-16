@@ -62,3 +62,7 @@
 .bottom-nav-svg-icon {
   display: block;
 }
+
+@media (max-width: 480px) {
+  .bottom-nav { max-width: 100%; }
+}

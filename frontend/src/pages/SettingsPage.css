@@ -1,4 +1,6 @@
 .settings-page-container {
+  word-break: keep-all;
+  text-wrap: balance;
   display: flex;
   flex-direction: column;
   min-height: 100vh;

@@ -57,7 +57,7 @@ ${tossLink}`;
 export function SettingsPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, setUser, logout } = useAuth();
+  const { user, setUser, logout, requireLogin } = useAuth();
   const [showWithdrawal, setShowWithdrawal] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawalError, setWithdrawalError] = useState('');
@@ -258,8 +258,8 @@ export function SettingsPage() {
           }
           right={
             verifiedUsername ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '14px', fontWeight: 600, color: '#3182f6' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', maxWidth: '42vw' }}>
+                <span style={{ fontSize: '14px', fontWeight: 600, color: '#3182f6', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   @{verifiedUsername} ✓
                 </span>
                 <img
@@ -357,13 +357,21 @@ export function SettingsPage() {
         />
       </List>
 
-      {user && <>
-        <Spacing size={12} />
-        <List><ListRow contents={<Text color="#4e5968" typography="t5" fontWeight="semibold">회원 탈퇴</Text>}
+      <Spacing size={12} />
+      <List>
+        <ListRow
+          contents={<Text color="#4e5968" typography="t5" fontWeight="semibold">회원 탈퇴</Text>}
           right={<img src="https://static.toss.im/icons/png/4x/icon-arrow-right-mono.png" alt="" style={{ width: '20px', height: '20px', opacity: 0.6 }} />}
-          verticalPadding="large" horizontalPadding="medium" onClick={() => { setWithdrawalError(''); setShowWithdrawal(true); logClick('settings_withdraw_click'); }} /></List>
-      </>}
-      <WithdrawalSheet open={showWithdrawal} busy={withdrawing} balance={passBalance} loadError={account?.error} error={withdrawalError}
+          verticalPadding="large" horizontalPadding="medium"
+          onClick={async () => {
+            if (!await requireLogin('회원 탈퇴를 진행하려면 로그인이 필요해요')) return;
+            setWithdrawalError('');
+            setShowWithdrawal(true);
+            logClick('settings_withdraw_click');
+          }}
+        />
+      </List>
+      <WithdrawalSheet open={showWithdrawal && !!user} busy={withdrawing} balance={passBalance} loadError={account?.error} error={withdrawalError}
         onClose={() => { if (!withdrawing) setShowWithdrawal(false); }} onWithdraw={handleWithdraw}
         onRetry={() => { void api.getRewardSummary({ force: true }).catch(() => {}); }} />
 

@@ -1,0 +1,97 @@
+// 앱 개발자용. 빌드 전 주요 탭과 탈퇴 경로를 검사한다. 2027-03-16에 동등한 실기기 CI가 있으면 제거한다.
+import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+import { chromium } from 'playwright-core';
+
+const server = await createServer({ root: 'frontend', server: { host: '127.0.0.1', port: 5193 } });
+let browser;
+try {
+  await server.listen();
+  const baseURL = server.resolvedUrls.local[0];
+  browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
+  for (const width of [320, 360, 390, 430]) {
+    const page = await browser.newPage({ baseURL, isMobile: true, viewport: { width, height: width === 320 ? 568 : 800 } });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => {
+      const url = route.request().url();
+      if (url.startsWith(baseURL) && !url.includes('/__ubl/')) return route.continue();
+      return route.fulfill({ status: 204 });
+    });
+    await page.addInitScript(() => localStorage.setItem('has_visited_intro', 'true'));
+    async function checkLayout(name) {
+      await page.evaluate(() => document.fonts.ready);
+      const issues = await page.evaluate(() => {
+        const issues = [];
+        const root = document.querySelector('#root');
+        if (root.scrollWidth > innerWidth) issues.push('가로 스크롤');
+        const nav = document.querySelector('.bottom-nav');
+        if (nav && nav.clientWidth !== root.clientWidth) issues.push('탭 너비');
+        for (const el of root.querySelectorAll('h2, p, input, button, .checkin-badge, .bottom-nav-label, .invite-code-line, .invite-stats, .invite-ticket, .invite-milestone')) {
+          if (!el.checkVisibility({ visibilityProperty: true }) || el.closest('[aria-hidden=true]')) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.left < -1 || rect.right > innerWidth+1) issues.push(el.className || el.textContent);
+        }
+        for (const el of root.querySelectorAll('.invite-section-title, .invite-code-line, .invite-redeem h2, .invite-redeem form > div, .invite-milestone')) {
+          const rect = el.getBoundingClientRect();
+          if (Math.abs(rect.left-24)>1 || Math.abs(innerWidth-rect.right-24)>1) issues.push(el.className || el.textContent);
+        }
+        const ticket = root.querySelector('.invite-ticket');
+        if (ticket && ticket.getBoundingClientRect().top - root.querySelector('.invite-hero h2').getBoundingClientRect().bottom < 16) issues.push('열람권 위 여백');
+        for (const el of root.querySelectorAll('.invite-page h2, .bottom-nav-label, .checkin-repeat')) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const lines = new Set(Array.from(range.getClientRects(), r => Math.round(r.top)));
+          if (lines.size > (el.matches('.invite-hero h2') ? 2 : 1)) issues.push(el.textContent);
+        }
+        return issues;
+      });
+      assert.deepEqual(issues, [], width+' '+name+' '+issues);
+      if (process.env.LAYOUT_DIR) await page.screenshot({path:process.env.LAYOUT_DIR+'/'+width+'-'+name+'.png',fullPage:true, animations:"disabled"});
+    }
+    async function visit(path, state) {
+      await page.goto('/'+path);
+      await page.locator('.preview-status').waitFor();
+      await page.addStyleTag({ content: '.preview-status,.invite-preview {display:none!important}' });
+      if (path === 'notification-settings') await page.getByText('초대 보상 알림',{exact:true}).waitFor();
+      if (path === 'invite') {
+        await page.locator('.invite-redeem').waitFor();
+        if (state === 'member') await page.locator('.invite-code-line small').waitFor();
+      }
+      await checkLayout(path+'-'+state);
+    }
+    for (const state of ['guest','member']) {
+      for (const path of ['alarms','messages','rewards','notification-settings','invite']) await visit(path,state);
+      assert.equal(await page.getByText('초대 보상 알림',{exact:true}).count(),0);
+      await page.locator('#referral-code').fill('FRIEND01');
+      await page.evaluate(() => window.scrollTo(0,document.body.scrollHeight));
+      assert.ok(await page.evaluate(() => document.querySelector('#referral-code').getBoundingClientRect().bottom <= document.querySelector('.bottom-nav').getBoundingClientRect().top));
+      if (state==='member') {
+        await page.locator('.invite-redeem button').click();
+        await page.locator('.invite-redeemed').waitFor();
+        await checkLayout('redeemed');
+      }
+      await page.locator('.bottom-nav').getByText('더보기').click();
+      const withdraw = page.getByText('회원 탈퇴',{exact:true});
+      await withdraw.waitFor();
+      await checkLayout('more-'+state);
+      await withdraw.click();
+      if (state==='guest') await page.getByText('가상 로그인 완료').click();
+      await page.locator('.withdrawal-sheet.show').waitFor();
+      await page.locator('.withdrawal-actions button:last-child:not(:disabled)').waitFor();
+      await page.locator('.withdrawal-sheet.show').evaluate(async el => {
+        await Promise.all(el.getAnimations().map(animation => animation.finished));
+      });
+      await checkLayout('withdraw-'+state);
+      await page.getByText('계속 이용하기').click();
+      await page.locator('.withdrawal-sheet').waitFor({state:'hidden'});
+    }
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log(width+'px 로그인 전후 레이아웃 및 탈퇴 안내 통과');
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}
