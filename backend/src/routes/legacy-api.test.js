@@ -32,7 +32,7 @@ test('legacy app restoration and session-app cutover', async t => {
   let createdReport;
   const freeAlarm = { id: 'free', userId: owner.id, targetInstagramId: 'recipient', fromInstagramId: 'sender', message: 'free message', status: 'waiting', reactions: [], deliveries: [] };
   const paidAlarm = { ...freeAlarm, id: 'paid', message: 'paid message', deliveries: [{ requiresPass: true }] };
-  const prisma = {
+  const prisma = { referralParticipant: { upsert: async ({ create }) => create },
     user: { findUnique: async ({ where }) => where.id === owner.id || where.tossUserId === owner.tossUserId ? owner : null },
     alarm: {
       findMany: async query => {

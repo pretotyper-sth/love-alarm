@@ -6,6 +6,7 @@ import express from 'express';
 import router from '../routes/referrals.js';
 import { issueSession } from '../middleware/session.js';
 import { referralSummary, redeemReferral, ensureReferralParticipant } from './referrals.js';
+import { referralTemplate } from './pushNotification.js';
 import { deliverReferralNotifications } from './referralNotifications.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -30,22 +31,40 @@ test('referrals: authenticated attribution, atomic rewards, lifetime receipts an
       assert.equal((await request({ code: hostSummary.code, userId: guest.id })).status, 401);
       await assert.rejects(redeemReferral(db, host, hostSummary.code), { code: 'SELF_REFERRAL' });
       await assert.rejects(redeemReferral(db, guest, 'nope'), { code: 'INVALID_REFERRAL' });
-      const old = await member({ createdAt: new Date(Date.now() - 8 * 86400000) });
-      await assert.rejects(redeemReferral(db, old, hostSummary.code), { code: 'REFERRAL_EXPIRED' });
       assert.equal((await db.user.findUnique({ where: { id: host.id } })).messagePassBalance, 0);
     });
-    await t.test('duplicate simultaneous submissions grant ten each exactly once without Instagram', async () => {
+    await t.test('a long-standing account can register once and both parties receive five', async () => {
+      const old = await member({ createdAt: new Date(Date.now() - 365 * 86400000) });
+      const inviter = await member();
+      const code = (await referralSummary(db, inviter)).code;
+      assert.equal((await referralSummary(db, old)).canRedeem, true);
+      const response = await request({ code }, old);
+      assert.equal(response.status, 200);
+      const summary = await response.json();
+      assert.equal(summary.canRedeem, false);
+      assert.equal(summary.received.quantity, 5);
+      assert.equal(summary.balance, 5);
+      await assert.rejects(redeemReferral(db, old, hostSummary.code), {code:'ALREADY_REFERRED'});
+      const sent = await referralSummary(db, inviter);
+      assert.equal(sent.balance, 5);
+      assert.equal(sent.invitations[0].quantity, 5);
+      assert.equal((await referralSummary(db, old)).balance, 5);
+    });
+    await t.test('duplicate simultaneous submissions grant five each exactly once without Instagram', async () => {
       const replies = await Promise.all([request({ code: hostSummary.code }, guest), request({ code: hostSummary.code }, guest)]);
       assert.deepEqual(replies.map(r => r.status).sort(), [200, 409]);
       const summary = await referralSummary(db, guest);
-      assert.equal(summary.balance, 10); assert.equal(summary.user.instagramId, null); assert.equal(summary.received.status, 'completed');
-      assert.equal((await referralSummary(db, host)).balance, 10);
-      assert.equal(await db.referralNotification.count({ where: { userId: { in: [host.id, guest.id] } } }), 2);
+      assert.equal(summary.balance, 5); assert.equal(summary.user.instagramId, null); assert.equal(summary.received.status, 'completed');
+      assert.equal((await referralSummary(db, host)).balance, 5);
+      const jobs = await db.referralNotification.findMany({ where: { userId: { in: [host.id, guest.id] } } });
+      assert.deepEqual(jobs.map(job => referralTemplate(job.kind)), Array(2).fill('love-alarm-referral_reward_5'));
+      assert.equal(referralTemplate('passes'), 'love-alarm-referral_reward');
+      assert.equal(referralTemplate('slot'), 'love-alarm-referral_slot');
     });
     await t.test('more than five invites earn rewards; third invite grants only one permanent slot', async () => {
       for (let i = 0; i < 6; i++) await redeemReferral(db, await member(), hostSummary.code);
       const result = await referralSummary(db, host);
-      assert.equal(result.completed, 7); assert.equal(result.earned, 70); assert.equal(result.balance, 70);
+      assert.equal(result.completed, 7); assert.equal(result.earned, 35); assert.equal(result.balance, 35);
       assert.equal(result.user.maxSlots, 3); assert.equal(result.milestoneGranted, true);
       assert.equal(await db.referralNotification.count({ where: { userId: host.id, kind: 'slot' } }), 1);
     });
@@ -54,9 +73,9 @@ test('referrals: authenticated attribution, atomic rewards, lifetime receipts an
       const broken = { ...db, $transaction: work => db.$transaction(tx => work(new Proxy(tx, { get(target, key) { return key === 'user' ? new Proxy(target.user, { get(model, prop) { return prop === 'update' ? async () => { throw new Error('simulated failure'); } : model[prop]; } }) : target[key]; } }))) };
       await assert.rejects(redeemReferral(broken, another, hostSummary.code), /simulated failure/);
       assert.equal((await referralSummary(db, another)).received, null);
-      assert.equal((await referralSummary(db, host)).balance, 70);
+      assert.equal((await referralSummary(db, host)).balance, 35);
     });
-    await t.test('withdrawal and fresh signup cannot reset seven-day eligibility or payout receipts', async () => {
+    await t.test('withdrawal preserves prior claims and unclaimed accounts remain eligible', async () => {
       await db.user.delete({ where: { id: guest.id } });
       const rejoined = await member({ tossUserId: guest.tossUserId });
       await assert.rejects(redeemReferral(db, rejoined, hostSummary.code), { code: 'ALREADY_REFERRED' });
@@ -64,7 +83,7 @@ test('referrals: authenticated attribution, atomic rewards, lifetime receipts an
       const old = await member({ createdAt: new Date(Date.now() - 8 * 86400000) });
       await ensureReferralParticipant(db, old); await db.user.delete({ where: { id: old.id } });
       const oldRejoined = await member({ tossUserId: old.tossUserId });
-      await assert.rejects(redeemReferral(db, oldRejoined, hostSummary.code), { code: 'REFERRAL_EXPIRED' });
+      assert.equal((await referralSummary(db, oldRejoined)).canRedeem, true);
       // Inviter milestone is also retained across withdrawal without restoring the old slot.
       await db.user.delete({ where: { id: host.id } });
       const hostRejoined = await member({ tossUserId: host.tossUserId, rewardNotificationsEnabled: true });
@@ -97,13 +116,13 @@ test('referrals: authenticated attribution, atomic rewards, lifetime receipts an
       assert.equal(results.find(r => r.status === 'rejected').reason.code, 'REFERRAL_LIMIT_REACHED');
       const summary = await referralSummary(db, hostRejoined);
       assert.equal(summary.completed, 10); assert.equal(summary.limit, 10); assert.equal(summary.canInvite, false);
-      assert.equal(summary.balance, 30); // rejoined account earned only its last three invites
+      assert.equal(summary.balance, 15); // rejoined account earned only its last three invites
       const rejected = candidates[results.findIndex(r => r.status === 'rejected')];
       assert.equal((await referralSummary(db, rejected)).received, null);
       assert.equal((await referralSummary(db, rejected)).balance, 0);
       const other = await member();
       await redeemReferral(db, rejected, (await referralSummary(db, other)).code);
-      assert.equal((await referralSummary(db, rejected)).balance, 10);
+      assert.equal((await referralSummary(db, rejected)).balance, 5);
     });
   } finally {
     await new Promise(r => server.close(r));

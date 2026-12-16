@@ -1,9 +1,11 @@
+import { REFERRAL_PASSES } from '../../../backend/src/config/referralRewards.js';
+
 export const scenarios = [
   { id: 'overview', label: '알람 목록', title: '마음을 보내고, 기다리는 순간', description: '대기 중인 알람과 매칭된 알람을 확인하세요. 알람 추가·삭제, 슬롯 구매도 체험할 수 있어요.', path: '/alarms' },
   { id: 'new', label: '처음 이용', title: '처음 만나는 좋아하면 울리는', description: '온보딩부터 가상 로그인, 첫 알람 등록까지 실제 앱의 순서대로 살펴보세요. demo_crush에게 보내면 서로의 마음이 확인돼요.', path: '/' },
   { id: 'match', label: '매칭 성공', title: '서로 좋아하면, 함께 울려요', description: '서로의 마음이 일치했을 때 나타나는 축하 화면입니다. 화면을 닫으면 매칭된 알람도 확인할 수 있어요.', path: '/match-success' },
   { id: 'messages', label: '받은 메시지', title: '누군가의 마음을 열어보세요', description: '잠긴 메시지·열어본 메시지·긴 메시지를 준비했어요. 가상 열람권으로 열기, 이모지 반응, 신고를 체험하세요.', path: '/messages' },
-  { id: 'invite', label: '친구 초대', title: '친구도 나도 열람권 10장', description: '초대 코드 등록과 친구 가입, 3명 초대 시 영구 슬롯 보상을 체험하세요. 보상은 가상으로 지급돼요.', path: '/invite' },
+  { id: 'invite', label: '친구 초대', title: `친구도 나도 열람권 ${REFERRAL_PASSES}장`, description: '초대 코드 등록과 3명 초대 시 영구 슬롯 보상을 체험하세요. 보상은 가상으로 지급돼요.', path: '/invite' },
   { id: 'rewards', label: '혜택', title: '작은 행동에, 작은 선물', description: '인스타그램 인증과 알람 등록, 출석 혜택을 살펴보세요. 3일 출석 보상을 바로 받을 수 있도록 준비했어요.', path: '/rewards' },
 ];
 

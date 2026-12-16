@@ -113,6 +113,7 @@ app.use(express.static(path.join(__dirname, '../public')));
 
 // Health check
 app.get('/health', (req, res) => {
+  if (process.env.RENDER_GIT_COMMIT) res.set('X-App-Revision', process.env.RENDER_GIT_COMMIT.slice(0, 12));
   res.json({ status: 'ok', message: '좋아하면 울리는 서버가 실행 중입니다!' });
 });
 

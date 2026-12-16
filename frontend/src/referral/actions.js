@@ -1,3 +1,5 @@
+import { REFERRAL_TEMPLATE } from '../../../backend/src/config/referralRewards.js';
+
 const redemptions = new Map();
 
 export function redeemInvitation(api, code) {
@@ -18,7 +20,7 @@ export async function allowReferralNotifications(api) {
     let cleanup;
     const finish = value => { resolve(value); queueMicrotask(() => cleanup?.()); };
     cleanup = Notification.requestAgreement({
-      options: { templateCode: 'love-alarm-referral_reward' },
+      options: { templateCode: REFERRAL_TEMPLATE },
       onEvent: ({ type }) => finish(type === 'newAgreement' || type === 'alreadyAgreed'),
       onError: error => { reject(error); queueMicrotask(() => cleanup?.()); },
     });
@@ -29,7 +31,6 @@ const messages = new Map([
   ['INVALID_REFERRAL', '초대 코드를 다시 확인해 주세요.'],
   ['SELF_REFERRAL', '내 초대 코드는 등록할 수 없어요.'],
   ['ALREADY_REFERRED', '이미 초대 코드를 등록했어요.'],
-  ['REFERRAL_EXPIRED', '가입 후 7일 이내에만 등록할 수 있어요.'],
   ['REFERRAL_LIMIT_REACHED', '10명 초대가 끝난 코드예요. 다른 코드를 입력해 주세요.'],
 ]);
 

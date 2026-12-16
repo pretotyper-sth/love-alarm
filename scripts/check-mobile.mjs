@@ -19,7 +19,29 @@ try {
       if (url.startsWith(baseURL) && !url.includes('/__ubl/')) return route.continue();
       return route.fulfill({ status: 204 });
     });
-    await page.addInitScript(() => localStorage.setItem('has_visited_intro', 'true'));
+    await page.addInitScript(() => {
+      localStorage.setItem('has_visited_intro', 'true');
+      // Sample actual painted transitions, including frames after .show is removed.
+      window.toastQA = { frames: 0, failures: [] };
+      const sample = () => {
+        for (const toast of document.querySelectorAll('.single-toast, .custom-toast')) {
+          if (!toast.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          const icon = toast.querySelector('.toast-icon');
+          const text = toast.querySelector('.custom-toast-text');
+          if (!icon && !text) continue;
+          window.toastQA.frames++;
+          const visible = el => el?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+          const kind = toast.getAttribute('role') === 'alert' ? 'error' : 'success';
+          if (!visible(icon) || !visible(text) || !text.textContent.trim() ||
+              (toast.matches('.invite-feedback-toast') && !icon.classList.contains('toast-icon-'+kind)) ||
+              getComputedStyle(icon).opacity !== getComputedStyle(text).opacity) {
+            if (!window.toastQA.failures.length) window.toastQA.failures.push(toast.className);
+          }
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
     async function checkLayout(name) {
       await page.evaluate(() => document.fonts.ready);
       const issues = await page.evaluate(() => {
@@ -51,6 +73,7 @@ try {
       if (process.env.LAYOUT_DIR) await page.screenshot({path:process.env.LAYOUT_DIR+'/'+width+'-'+name+'.png',fullPage:true, animations:"disabled"});
     }
     async function visit(path, state) {
+      if (page.url() !== 'about:blank') assert.deepEqual(await page.evaluate(() => window.toastQA.failures), []);
       await page.goto('/'+path);
       await page.locator('.preview-status').waitFor();
       await page.addStyleTag({ content: '.preview-status,.invite-preview {display:none!important}' });
@@ -118,7 +141,7 @@ try {
       localStorage.removeItem('love_alarm_preview_referrals_v1');
       localStorage.removeItem('love_alarm_account_data_v1:'+account.id);
     });
-    await page.goto('/invite');
+    await visit('invite','existing');
     await page.locator('.invite-code-line button').waitFor();
     await page.locator('.invite-code-line').getByText('복사',{exact:true}).waitFor();
     await page.evaluate(() => {
@@ -135,10 +158,37 @@ try {
     await page.getByText('초대 코드를 복사했어요.').waitFor();
     assert.equal(await page.evaluate(() => window.copied),await page.locator('.invite-code-line strong').innerText());
     assert.ok(await page.locator('#referral-code').isVisible());
-    await page.locator('#referral-code').fill('FRIEND01');
+    assert.equal(await page.locator('.invite-redeem label, .invite-redeem p, .invite-privacy').count(),0);
+    assert.equal(await page.locator('.invite-ticket strong').innerText(),'5장씩');
+    const input = page.getByRole('textbox',{name:'초대 코드'});
+    if (width === 360 || width === 430) {
+      await page.locator('.invite-feedback-toast').waitFor({state:'detached'});
+      await page.locator('.invite-code-line button').click();
+      await page.getByText('초대 코드를 복사했어요.').waitFor();
+    }
+    await input.click();
+    await page.locator('.invite-feedback-toast.show').waitFor({state:'detached'});
+    await input.fill('friend0');
     assert.ok(await page.locator('.invite-redeem button').isDisabled());
+    if (width === 320 || width === 390) {
+      await input.fill('BADCODE1');
+      await page.locator('.invite-redeem button').click();
+      await page.getByText('초대 코드를 다시 확인해 주세요.').waitFor();
+      await page.locator('.invite-feedback-toast').waitFor({state:'detached'});
+    }
+    await input.fill('friend01');
+    assert.ok(await page.locator('.invite-redeem button').isEnabled());
     assert.equal(await page.getByText('초대 코드 등록 기간이 지났어요.').count(),0);
     await checkLayout('invite-day8');
+    await page.locator('.invite-redeem button').click();
+    await page.getByText('열람권 5장을 받았어요.',{exact:true}).waitFor();
+    assert.equal(await page.locator('#referral-code').count(),0);
+    {
+      await page.locator('.invite-feedback-toast').waitFor({state:'detached'});
+      const qa = await page.evaluate(() => window.toastQA);
+      assert.ok(qa.frames > 0, '토스트 표시 프레임 누락');
+      assert.deepEqual(qa.failures, [], '토스트 아이콘과 문구가 따로 표시됨');
+    }
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(width+'px 로그인 전후 레이아웃 및 탈퇴 안내 통과');

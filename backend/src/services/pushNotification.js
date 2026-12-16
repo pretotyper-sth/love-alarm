@@ -1,3 +1,4 @@
+import { REFERRAL_TEMPLATE } from '../config/referralRewards.js';
 import https from 'https';
 import fs from 'fs';
 import path from 'path';
@@ -148,7 +149,15 @@ export default {
   TEMPLATE_CODES,
 };
 
+// Previously queued ten-pass awards must keep their original receipt text.
+export function referralTemplate(kind) {
+  if (kind === 'slot') return 'love-alarm-referral_slot';
+  if (kind === 'passes') return 'love-alarm-referral_reward';
+  if (kind === 'passes_5') return REFERRAL_TEMPLATE;
+  throw new Error('알 수 없는 초대 보상 종류');
+}
+
 export async function sendReferralRewardNotification(user, kind) {
   if (!user.rewardNotificationsEnabled) return { skipped: true };
-  return sendPushNotification(user.tossUserId, kind === 'slot' ? 'love-alarm-referral_slot' : 'love-alarm-referral_reward');
+  return sendPushNotification(user.tossUserId, referralTemplate(kind));
 }

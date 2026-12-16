@@ -20,7 +20,7 @@ test('session-only server preserves existing accounts and shows onboarding only 
   t.mock.method(tossAuth, 'getUserInfo', async token => ({ userKey: token }));
   const existing = { id: 'existing', tossUserId: 'existing-toss', instagramId: 'saved-instagram', maxSlots: 5, messagePassBalance: 3 };
   const users = [existing];
-  const prisma = { user: {
+  const prisma = { referralParticipant: { upsert: async ({ create }) => create }, user: {
     findUnique: async ({ where }) => users.find(user => Object.entries(where).every(([key, value]) => user[key] === value)) ?? null,
     create: async ({ data }) => { const user = { id: 'new-account', ...data }; users.push(user); return user; },
   } };

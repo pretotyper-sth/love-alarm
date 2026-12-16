@@ -11,6 +11,7 @@ test('withdrawal requires a session and deletes only its owner after Toss discon
   const writes = [];
   t.mock.method(tossAuth, 'disconnectTossUser', async key => { assert.equal(key, user.tossUserId); if (failDisconnect) throw Object.assign(new Error('unavailable'), { status: 503 }); });
   const db = {
+    referralParticipant: { upsert: async ({ create, update }) => { assert.equal(create.userId, user.id); assert.equal(update.userId, user.id); return create; } },
     user: { findUnique: async ({ where }) => where.id === user.id && !deleted ? user : null },
     $transaction: async fn => fn({
       alarm: { findMany: async ({ where }) => { assert.equal(where.userId, user.id); return [{ fromInstagramId: 'owner_ig', targetInstagramId: 'other_ig' }]; }, updateMany: async query => { writes.push(query); assert.deepEqual(query.data, { status: 'waiting' }); assert.equal(query.where.userId.not, user.id); } },

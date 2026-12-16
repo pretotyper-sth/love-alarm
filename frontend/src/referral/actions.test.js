@@ -10,7 +10,7 @@ test('invite links and manual submissions share one pending redemption, then all
 });
 
 
-test('expired and already redeemed links do not attempt another registration', async () => {
+test('ineligible and already redeemed links do not attempt another registration', async () => {
   for (const summary of [{canRedeem:false}, {canRedeem:false,received:{status:'completed'}}]) {
     const api = {getReferralSummary:async()=>summary, redeemReferral:()=>assert.fail()};
     assert.deepEqual(await loadInvitation(api,'FRIEND01'), {summary});
@@ -27,7 +27,7 @@ test('a bad invitation keeps the account summary and reports the server code', a
 test('referral errors never display platform exception text', () => {
   for (const [code, expected] of Object.entries({
     INVALID_REFERRAL:/다시 확인/, SELF_REFERRAL:/내 초대/, ALREADY_REFERRED:/이미/,
-    REFERRAL_EXPIRED:/7일/, REFERRAL_LIMIT_REACHED:/10명/, UNKNOWN:/잠시 후/,
+    REFERRAL_LIMIT_REACHED:/10명/, UNKNOWN:/잠시 후/,
   })) assert.match(inviteError({code,message:'The request is not allowed'}),expected);
   assert.equal(inviteError({name:'AbortError'}),'');
   assert.match(inviteError({status:401}),/로그인/);

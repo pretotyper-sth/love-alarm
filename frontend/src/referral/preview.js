@@ -1,8 +1,6 @@
-export const REFERRAL_PASSES = 10;
-export const REFERRAL_BONUS_AT = 3;
-export const REFERRAL_LIMIT = 10;
+import { REFERRAL_PASSES, REFERRAL_BONUS_AT, REFERRAL_LIMIT } from '../../../backend/src/config/referralRewards.js';
+export { REFERRAL_PASSES, REFERRAL_BONUS_AT, REFERRAL_LIMIT };
 const KEY = 'love_alarm_preview_referrals_v1';
-const DAY = 86400000;
 
 // Local prototype only. Production attribution and grants must use verified Toss identities on the server.
 export function createReferralPreview(storage, getUser, now = () => new Date()) {
@@ -45,8 +43,9 @@ export function createReferralPreview(storage, getUser, now = () => new Date()) 
     save(state);
     const invitations = state.invites.filter(i => identity(state, i.inviter) === own.identity);
     const invitation = received(state, own);
+    const quantity = (id, role) => state.grants.find(g => g.id === `invite:${id}:${role}` && g.userId === user.id && !g.retired)?.quantity;
     const completed = invitations.filter(i => i.status === 'completed').length;
-    return { code: own.code, completed, limit: REFERRAL_LIMIT, canInvite: completed < REFERRAL_LIMIT, earned: state.grants.filter(g => g.userId === user.id && g.kind === 'passes' && !g.retired).reduce((sum, g) => sum + g.quantity, 0), milestoneGranted: state.grants.some(g => g.userId === user.id && g.kind === 'slot' && !g.retired), canRedeem: !invitation && !!own.createdAt && now() - new Date(own.createdAt) <= 7 * DAY, received: invitation ? { status: invitation.status } : null, invitations: invitations.map((i, index) => ({ id: i.id, label: `친구 ${index + 1}`, status: i.status })) };
+    return { code: own.code, completed, limit: REFERRAL_LIMIT, canInvite: completed < REFERRAL_LIMIT, earned: state.grants.filter(g => g.userId === user.id && g.kind === 'passes' && !g.retired).reduce((sum, g) => sum + g.quantity, 0), milestoneGranted: state.grants.some(g => g.userId === user.id && g.kind === 'slot' && !g.retired), canRedeem: !invitation, received: invitation ? { status: invitation.status, quantity: quantity(invitation.id, 'guest') } : null, invitations: invitations.map((i, index) => ({ id: i.id, quantity: quantity(i.id, 'host'), label: `친구 ${index + 1}`, status: i.status })) };
   }
   function redeem(value) {
     const user = account(), state = read(), own = sync(state, user);
@@ -56,7 +55,6 @@ export function createReferralPreview(storage, getUser, now = () => new Date()) 
     if (!host) throw Object.assign(new Error('초대 코드를 다시 확인해 주세요.'), { code: 'INVALID_REFERRAL' });
     if (identity(state, host.id) === own.identity) throw Object.assign(new Error('내 초대 코드는 등록할 수 없어요.'), { code: 'SELF_REFERRAL' });
     if (received(state, own)) throw Object.assign(new Error('초대 코드는 한 번만 등록할 수 있어요.'), { code: 'ALREADY_REFERRED' });
-    if (!own.createdAt || now() - new Date(own.createdAt) > 7 * DAY) throw Object.assign(new Error('초대 코드 등록 기간이 지났어요.'), { code: 'REFERRAL_EXPIRED' });
     const invite = { id: crypto.randomUUID(), inviter: host.id, invitee: user.id, status: 'pending' };
     state.invites.push(invite); complete(state, invite);
     save(state); return summary();
