@@ -51,12 +51,12 @@ export function createReferralPreview(storage, getUser, now = () => new Date()) 
   function redeem(value) {
     const user = account(), state = read(), own = sync(state, user);
     const code = String(value).trim().toUpperCase();
-    if (!/^[A-Z0-9]{8}$/.test(code)) throw new Error('초대 코드 8자리를 확인해 주세요.');
+    if (!/^[A-Z0-9]{8}$/.test(code)) throw Object.assign(new Error('초대 코드 8자리를 확인해 주세요.'), { code: 'INVALID_REFERRAL' });
     const host = Object.values(state.members).find(m => m.code === code);
-    if (!host) throw new Error('초대 코드를 다시 확인해 주세요.');
-    if (identity(state, host.id) === own.identity) throw new Error('내 초대 코드는 등록할 수 없어요.');
-    if (received(state, own)) throw new Error('초대 코드는 한 번만 등록할 수 있어요.');
-    if (!own.createdAt || now() - new Date(own.createdAt) > 7 * DAY) throw new Error('초대 코드 등록 기간이 지났어요.');
+    if (!host) throw Object.assign(new Error('초대 코드를 다시 확인해 주세요.'), { code: 'INVALID_REFERRAL' });
+    if (identity(state, host.id) === own.identity) throw Object.assign(new Error('내 초대 코드는 등록할 수 없어요.'), { code: 'SELF_REFERRAL' });
+    if (received(state, own)) throw Object.assign(new Error('초대 코드는 한 번만 등록할 수 있어요.'), { code: 'ALREADY_REFERRED' });
+    if (!own.createdAt || now() - new Date(own.createdAt) > 7 * DAY) throw Object.assign(new Error('초대 코드 등록 기간이 지났어요.'), { code: 'REFERRAL_EXPIRED' });
     const invite = { id: crypto.randomUUID(), inviter: host.id, invitee: user.id, status: 'pending' };
     state.invites.push(invite); complete(state, invite);
     save(state); return summary();

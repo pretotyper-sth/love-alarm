@@ -57,7 +57,7 @@ try {
       if (path === 'notification-settings') await page.getByText('초대 보상 알림',{exact:true}).waitFor();
       if (path === 'invite') {
         await page.locator('.invite-redeem').waitFor();
-        if (state === 'member') await page.locator('.invite-code-line small').waitFor();
+        if (state === 'member') await page.locator('.invite-code-line strong').waitFor();
       }
       await checkLayout(path+'-'+state);
     }
@@ -87,6 +87,30 @@ try {
       await page.getByText('계속 이용하기').click();
       await page.locator('.withdrawal-sheet').waitFor({state:'hidden'});
     }
+    // 최초 가입 8일 후에는 수신 코드 등록만 닫히고 내 코드는 복사할 수 있다.
+    await page.evaluate(() => {
+      const account = JSON.parse(localStorage.getItem('love_alarm_preview_user'));
+      account.createdAt = new Date(Date.now() - 8 * 86400000).toISOString();
+      localStorage.setItem('love_alarm_preview_user', JSON.stringify(account));
+      localStorage.removeItem('love_alarm_preview_referrals_v1');
+    });
+    await page.goto('/invite');
+    await page.locator('.invite-code-line button').waitFor();
+    await page.locator('.invite-code-line').getByText('복사',{exact:true}).waitFor();
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => {
+        throw new DOMException('The request is not allowed by the user agent', 'NotAllowedError');
+      };
+    });
+    await page.locator('.invite-code-line button').click();
+    await page.locator('.invite-feedback-toast.show').waitFor();
+    assert.equal(await page.locator('.invite-feedback-toast .custom-toast-text').innerText(),'코드를 길게 눌러 복사해 주세요.');
+    assert.equal(await page.locator('.invite-code-line strong').evaluate(el => getComputedStyle(el).userSelect),'all');
+    await page.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
+    await page.locator('.invite-code-line button').click();
+    await page.getByText('초대 코드를 복사했어요.').waitFor();
+    assert.equal(await page.evaluate(() => window.copied),await page.locator('.invite-code-line strong').innerText());
+    assert.equal(await page.locator('.invite-redeem').count(),0);
     assert.deepEqual(errors,[]);
     await page.close();
     console.log(width+'px 로그인 전후 레이아웃 및 탈퇴 안내 통과');

@@ -29,8 +29,10 @@
 .invite-milestone progress::-webkit-progress-value{background:#3182f6}
 .invite-code-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:20px}
 .invite-code-line>span{font-size:14px;color:#6b7684}
-.invite-code-line button{white-space:nowrap;min-height:44px;border:0;background:none;color:#333d4b;font:inherit;font-size:16px;font-weight:650;padding:8px 0;cursor:pointer;letter-spacing:1px}
-.invite-code-line small{font-size:12px;color:#8b95a1;letter-spacing:0;font-weight:400;margin-left:6px}
+.invite-code-line>div{display:flex;align-items:center;gap:6px}
+.invite-code-line strong{letter-spacing:1px;color:#333d4b;font-size:16px;user-select:all;-webkit-user-select:all;-webkit-touch-callout:default}
+.invite-code-line button{white-space:nowrap;min-height:44px;min-width:44px;border:0;background:none;color:#2272eb;font:inherit;font-size:14px;font-weight:600;padding:8px 0;cursor:pointer}
+.invite-redeemed{margin-top:12px}
 .invite-history{margin-top:16px}
 .invite-history summary{font-size:14px;color:#6b7684;cursor:pointer}
 .invite-history ul{list-style:none;padding:8px 0 0;margin:0}
