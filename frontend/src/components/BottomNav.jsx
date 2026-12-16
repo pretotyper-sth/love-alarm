@@ -1,7 +1,6 @@
 import { Asset } from '@toss/tds-mobile';
 import { useNavigate, useLocation } from 'react-router-dom';
 import './BottomNav.css';
-import { InviteIcon } from '../referral/InvitePage';
 
 const TABS = [
   { path: '/alarms', label: '홈', iconName: 'icon-home-mono' },
@@ -9,6 +8,17 @@ const TABS = [
   { path: '/invite', label: '친구 초대', iconName: 'invite' },
   { path: '/more', label: '더보기', iconName: 'custom-grid' },
 ];
+
+function InviteTabIcon({ color }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" fill={color} aria-hidden="true" className="bottom-nav-svg-icon">
+      <circle cx="7" cy="5.8" r="3.5" />
+      <path d="M1 15.8C1 12.5 3.7 10.6 7 10.6s6 1.9 6 5.2c0 1.1-.7 1.7-1.8 1.7H2.8C1.7 17.5 1 16.9 1 15.8Z" />
+      <circle cx="14.5" cy="6.8" r="2.8" />
+      <path d="M12.5 11.2c3.5-.8 6.5 1.2 6.5 4.2 0 1-.6 1.6-1.6 1.6h-3.2c.5-2.1-.2-4.2-1.7-5.8Z" />
+    </svg>
+  );
+}
 
 function MoreGridIcon({ color }) {
   return (
@@ -31,11 +41,11 @@ function MoreGridIcon({ color }) {
 function BottomNavIcon({ iconName, active }) {
   const color = active ? '#3182f6' : '#8b95a1';
 
-  if (iconName === 'invite') return <span className="bottom-nav-icon-wrap" style={{color:active?'#3182f6':'#6576dc'}}><InviteIcon size={20}/></span>;
-  if (iconName === 'custom-grid') {
+  if (iconName === 'invite' || iconName === 'custom-grid') {
+    const Icon = iconName === 'invite' ? InviteTabIcon : MoreGridIcon;
     return (
       <span className="bottom-nav-icon-wrap" aria-hidden="true">
-        <MoreGridIcon color={color} />
+        <Icon color={color} />
       </span>
     );
   }
@@ -65,7 +75,7 @@ export function BottomNav() {
         return (
           <button
             key={path}
-            className={`bottom-nav-tab${active ? ' active' : ''}${path === '/invite' ? ' invite-tab' : ''}`}
+            className={`bottom-nav-tab${active ? ' active' : ''}`}
             onClick={() => navigate(path)}
             aria-label={label}
           >

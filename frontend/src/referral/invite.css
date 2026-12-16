@@ -59,8 +59,6 @@
 .invite-banner h2{font-size:18px;letter-spacing:-.5px;margin:5px 0 7px}
 .invite-banner p{font-size:13px;color:#8b95a1;margin:0;line-height:1.6;word-break:keep-all}
 .invite-banner button{margin-top:13px;padding:0;background:none;border:0;color:#3182f6;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
-.bottom-nav-tab.invite-tab:not(.active){color:#3182f6}
-.bottom-nav-tab.invite-tab .bottom-nav-label{font-weight:650}
 
 .invite-notes{padding-top:20px;padding-bottom:24px}
 .invite-page>.invite-redeem{border-bottom:0}
