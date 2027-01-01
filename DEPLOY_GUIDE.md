@@ -71,7 +71,7 @@ Supabase는 IPv4/IPv6 호환성 문제가 있어서 **Session Pooler** 모드를
 | **Root Directory** | `backend` (⚠️ 필수!) |
 | **Runtime** | `Node` |
 | **Build Command** | `npm install` |
-| **Start Command** | `npx prisma db push --accept-data-loss && npm start` |
+| **Start Command** | `npm start` |
 | **Instance Type** | `Free` |
 
 ### 3-3. 환경 변수 설정
@@ -94,7 +94,6 @@ Supabase는 IPv4/IPv6 호환성 문제가 있어서 **Session Pooler** 모드를
 **Create Web Service** 클릭 후 로그를 확인합니다.
 다음 메시지가 나오면 성공입니다:
 ```
-🚀  Your database is now in sync with your Prisma schema.
 🚀 서버가 http://localhost:10000 에서 실행 중입니다.
 🔌 WebSocket 활성화됨
 ==> Your service is live 🎉
@@ -237,9 +236,9 @@ npm run build && npx ait deploy -m "[검수] {검수번호} — {변경 내용 �
 
 **원인**: Build 단계에서 DB 접속 시 타임아웃 발생
 
-**해결**: DB 초기화를 Start Command로 이동
+**해결**: 설치 시 Prisma 클라이언트만 생성합니다. 스키마가 변경될 때만 운영 DB와 마이그레이션 적용 이력을 확인한 후 별도 승인으로 반영합니다. 서버를 시작할 때 DB 구조를 변경하지 않습니다.
 - Build Command: `npm install`
-- Start Command: `npx prisma db push --accept-data-loss && npm start`
+- Start Command: `npm start`
 
 ### 비밀번호 특수문자 문제
 
